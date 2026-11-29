@@ -3,6 +3,13 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.49 — 2026-11-29
+
+**Minor: foot plate closing block moved up; signature upload limit raised to 3 MB**
+
+- The "Forwarded to …" endorsement and SSE countersign block in the foot plate form now sits 4–5 lines higher (reduced gap above the designation).
+- Signature image upload limit increased from 2 MB to 3 MB.
+
 ## 1.7.8.48 — 2026-11-28
 
 **Minor: cleaner foot plate export — no phantom sheet, one-line forwarding, optional signature, per-journey sheet picker**

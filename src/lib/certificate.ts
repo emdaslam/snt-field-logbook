@@ -955,9 +955,9 @@ const divisionSection = spec.division
     alignPad: 0,
   });
   if (fpSigBlock) h += fpSigBlock;
-  h += `<p class="right" data-space-top="${fpSigBlock ? 6 : 34}"><strong>${hEsc(spec.designation)}</strong></p>`;
+  h += `<p class="right" data-space-top="${fpSigBlock ? 2 : 25}"><strong>${hEsc(spec.designation)}</strong></p>`;
   const fwd = forwardedTo || "Sr. DSTE/M/Division";
   h += `<p data-left="24">Forwarded to ${hEsc(fwd)}</p>`;
-  if (sseLine) h += `<p data-left="24" data-space-top="20"><strong>${hEsc(sseLine)}</strong></p>`;
+  if (sseLine) h += `<p data-left="24" data-space-top="16"><strong>${hEsc(sseLine)}</strong></p>`;
   return h;
 }

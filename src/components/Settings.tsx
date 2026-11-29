@@ -1904,8 +1904,8 @@ function SignatureField({
       setNote("Choose an image file (PNG or JPEG).");
       return;
     }
-    if (f.size > 2_000_000) {
-      setNote("Image is over 2 MB — use a smaller file.");
+    if (f.size > 3_000_000) {
+      setNote("Image is over 3 MB — use a smaller file.");
       return;
     }
     setBusy(true);
