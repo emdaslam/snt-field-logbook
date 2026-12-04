@@ -3,6 +3,12 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.50 — 2026-12-04
+
+**Minor: monthly inspection "Both sides" now clears separate-side dues even when a footplate ride was on the same day**
+
+- Fixed: in `collectLatest` (`src/lib/inspections.ts`), non-joint inspections (monthly, quarterly, maintenance, etc.) no longer include `inspectionPeriodicity` in their schedule key. Previously, a monthly entry on a day with a footplate ride saved `inspectionPeriodicity: "monthly"`, splitting it onto a separate schedule key from regular monthly entries (`null`) so a later "Both sides" entry failed to clear the earlier side-by-side due notification.
+
 ## 1.7.8.49 — 2026-11-29
 
 **Minor: foot plate closing block moved up; signature upload limit raised to 3 MB**

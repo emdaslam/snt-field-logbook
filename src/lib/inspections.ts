@@ -469,10 +469,10 @@ function collectLatest(
     if (kind === "footplate") continue;
     const st = resolve(r);
     const dept = kind === "joint" ? (r.inspectionJointDept || "").toLowerCase() : "";
-    const per =
-      kind === "joint"
-        ? jointPeriodOf(r.inspectionPeriodicity)
-        : (r.inspectionPeriodicity || "").toLowerCase();
+    // Only joint inspections have multiple periodicities (half yearly vs
+    // quarterly) tracked as separate schedules; every other kind has one cycle,
+    // even when a footplate-in-chain entry also stored `inspectionPeriodicity`.
+    const per = kind === "joint" ? jointPeriodOf(r.inspectionPeriodicity) : "";
     // A station's schedule is keyed by its resolved name (normalised). The same
     // station can be recorded once with a station id and once as free text
     // (or under a slightly different spelling); keying by name keeps both on
