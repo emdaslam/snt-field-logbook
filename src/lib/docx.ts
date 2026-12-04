@@ -164,12 +164,12 @@ function colsPara(spans: string[], offsets: number[], before = 0, printableTwips
   const tabs = isRightPair
     ? `<w:tab w:val="right" w:pos="${availTwips}"/>`
     : offsets
-        .slice(1)
-        .map(
-          (o) =>
-            `<w:tab w:val="left" w:pos="${Math.round(Math.max(0, o - (offsets[0] ?? 0)) * 20 * scale)}"/>`
-        )
-        .join("");
+      .slice(1)
+      .map(
+        (o) =>
+          `<w:tab w:val="left" w:pos="${Math.round(Math.max(0, o - (offsets[0] ?? 0)) * 20 * scale)}"/>`
+      )
+      .join("");
   const runs = spans
     .map((t, i) => {
       if (!t) return "";
@@ -199,8 +199,8 @@ function tableCell(
   const fill = fillOverride
     ? fillOverride
     : isHead
-        ? (plain ? "FFFFFF" : pal ? pal.headHex : "1E1B4B")
-        : "FFFFFF";
+      ? (plain ? "FFFFFF" : pal ? pal.headHex : "1E1B4B")
+      : "FFFFFF";
   const valign = isHead || vAlignMiddle ? '<w:vAlign w:val="center"/>' : "";
   const mar = compact ? 36 : 80;
   const sz = compact ? 14 : isHead ? 16 : 18;
@@ -329,10 +329,10 @@ function buildTable(html: string, plain = false, pal: PaletteColors | null = nul
         : rowFill;
       cellsHtml.push(
         `<w:tc><w:tcPr>` +
-          (w ? `<w:tcW w:w="${w}" w:type="dxa"/>` : "") +
-          `<w:vMerge/><w:tcMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tcMar>` +
-          (fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : "") +
-          `</w:tcPr><w:p/></w:tc>`
+        (w ? `<w:tcW w:w="${w}" w:type="dxa"/>` : "") +
+        `<w:vMerge/><w:tcMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tcMar>` +
+        (fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : "") +
+        `</w:tcPr><w:p/></w:tc>`
       );
       col++;
     };
@@ -438,9 +438,9 @@ export function buildDocx(
       if (rightNote) {
         parts.push(
           `<w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="9360"/></w:tabs><w:spacing w:before="0" w:after="280"/><w:keepNext/><w:jc w:val="center"/></w:pPr>` +
-            `<w:r>${runProps({ bold: true, color: plain ? "000000" : (pal ? pal.inkHex : "1E1B4B"), sz: 30 })}<w:t xml:space="preserve">${esc(text)}</w:t></w:r>` +
-            `<w:r>${runProps({ color: "1E293B", sz: 16 })}<w:tab/><w:t xml:space="preserve">${esc(rightNote)}</w:t></w:r>` +
-            `</w:p>`
+          `<w:r>${runProps({ bold: true, color: plain ? "000000" : (pal ? pal.inkHex : "1E1B4B"), sz: 30 })}<w:t xml:space="preserve">${esc(text)}</w:t></w:r>` +
+          `<w:r>${runProps({ color: "1E293B", sz: 16 })}<w:tab/><w:t xml:space="preserve">${esc(rightNote)}</w:t></w:r>` +
+          `</w:p>`
         );
       } else {
         parts.push(
