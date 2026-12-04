@@ -390,10 +390,10 @@ ok(nightOnlySpecs.every((s) => s.shift === "NIGHT"), "both printed sheets are NI
 ok(nightOnlySpecs.map((s) => s.direction).join(",") === "Down,Up", "journeys print in ride order (Down out, Up back)");
 ok(footplateSheetKey(63, 1) === "63:1", "sheet key is log id + spec index");
 
-// forward endorsement on the left, SSE countersign below it on the left (like IC cert)
+// forward endorsement aligned on the left with designation on the right, SSE countersign below it (like IC cert)
 const ftrHtml = footplateFormHtml(bothSpecs[0], "", "2026-07", "Sr DSTE/M/GTL", "SSE/SIG/JMDG");
-ok(ftrHtml.includes('<p data-left="24">Forwarded to Sr DSTE/M/GTL</p>'), "forwarded endorsement on the left");
-ok(ftrHtml.includes('<p data-left="24" data-space-top="20"><strong>SSE/SIG/JMDG</strong></p>'), "SSE countersign below forwarded on left");
+ok(ftrHtml.includes('class="cols" data-cols="0,600" data-space-top="25"><span>Forwarded to Sr DSTE/M/GTL</span><span><strong>JE/SIG/JMDG</strong></span>'), "forwarded endorsement aligned with JE designation");
+ok(ftrHtml.includes('<p data-space-top="16"><strong>SSE/SIG/JMDG</strong></p>'), "SSE countersign below forwarded on left");
 // a log saved before per-journey sheets falls back to the shared shift sheet
 const oldBoth = footplateFormSpecs(
   { ...bothTrip, footplateObs: { day: upForm, night: null } } as DailyLog,

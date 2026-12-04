@@ -3,6 +3,12 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.52 — 2026-12-04
+
+**Minor: foot plate PDF footer aligned with JE designation (matching IC certificate)**
+
+- In `footplateFormHtml` (`src/lib/certificate.ts`), `Forwarded to …` now sits on the same row as the right-side JE designation (`JE/SIG/…`), with the SSE designation directly beneath it, matching the IC certificate footer and saving extra vertical lines.
+
 ## 1.7.8.51 — 2026-12-04
 
 **Minor: monthly certificate sums time bands per station; Forwarded/SSE footer aligned with JE designation**

@@ -974,10 +974,14 @@ const divisionSection = spec.division
     alignText: spec.designation,
     alignPad: 0,
   });
-  if (fpSigBlock) h += fpSigBlock;
-  h += `<p class="right" data-space-top="${fpSigBlock ? 2 : 25}"><strong>${hEsc(spec.designation)}</strong></p>`;
   const fwd = forwardedTo || "Sr. DSTE/M/Division";
-  h += `<p data-left="24">Forwarded to ${hEsc(fwd)}</p>`;
-  if (sseLine) h += `<p data-left="24" data-space-top="16"><strong>${hEsc(sseLine)}</strong></p>`;
+  const topGap = fpSigBlock ? 2 : 25;
+  if (fpSigBlock) h += fpSigBlock;
+  if (spec.designation) {
+    h += `<p class="cols" data-cols="0,600" data-space-top="${topGap}"><span>Forwarded to ${hEsc(fwd)}</span><span><strong>${hEsc(spec.designation)}</strong></span></p>`;
+  } else {
+    h += `<p data-space-top="${topGap}">Forwarded to ${hEsc(fwd)}</p>`;
+  }
+  if (sseLine) h += `<p data-space-top="16"><strong>${hEsc(sseLine)}</strong></p>`;
   return h;
 }
