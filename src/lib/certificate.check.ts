@@ -538,8 +538,24 @@ ok(pcmHtml.includes("----</td>"), "pcdo column: stations absent from the PDF pri
 ok(allMonth.some((l) => l.workDone === "Track bond wires replaced") && !pcmHtml.includes("bond wires"), "pcdo column: log narratives ignored when PDF attached");
 
 // IC certificate countersign block prints unconditionally now
-ok(pcmHtml.includes('<p data-left="24">Forwarded to Sr DSTE/M/GTL</p>'), "ic close: forwarded with details");
+ok(pcmHtml.includes("<span>Forwarded to Sr DSTE/M/GTL</span>"), "ic close: forwarded with details");
+ok(pcmHtml.includes('class="cols" data-cols="0,600" data-space-top="26"><span>Forwarded to Sr DSTE/M/GTL</span><span><strong>JE/SIG/JMDG</strong></span>'), "ic close: forwarded aligned with JE designation");
 ok(!pcmHtml.includes('class="sig"') && !pcmHtml.includes('class="fwd"'), "ic close: legacy classes retired");
+
+// Multiple monthly entries at the same station sum their hour bands (>8 + >8 => >16 Hrs)
+const sumHoursModel = buildCertificateModel({
+  included: [
+    log({ id: 701, logDate: "2026-07-05", stationMovement: "JMDG", inspectionKind: "monthly", inspectionStationId: 1, certHours: ">8 Hrs" }),
+    log({ id: 702, logDate: "2026-07-16", stationMovement: "JMDG", inspectionKind: "monthly", inspectionStationId: 1, certHours: ">8 Hrs" }),
+  ],
+  allMonthLogs: [],
+  stations,
+  deficiencies: [],
+  staff,
+  extra,
+  yearMonth: "2026-07",
+});
+ok(sumHoursModel.rows[0]?.hours === ">16 Hrs", "monthly hours sum: >8 Hrs + >8 Hrs = >16 Hrs");
 const bareExtra = { ...extra, addressedTo: "", throughLine: "" };
 const bareModel = buildCertificateModel({ included, allMonthLogs: [], stations, deficiencies: [], staff, extra: bareExtra, yearMonth: "2026-07" });
 const bareHtml = certificateHtml(bareModel);
@@ -561,7 +577,7 @@ const officeHtml = certificateHtml(
   buildCertificateModel({ included, allMonthLogs: [], stations, deficiencies: [], staff: officeStaff, extra: bareExtra, yearMonth: "2026-07" })
 );
 ok(officeHtml.includes("<span>Through SSE/SIG/JMDG</span>"), "through falls back to office under TO");
-ok(officeHtml.includes('<p data-left="24" data-space-top="20"><strong>SSE/SIG/JMDG</strong></p>'), "ic close: SSE office line under forwarded");
+ok(officeHtml.includes('<p data-space-top="18"><strong>SSE/SIG/JMDG</strong></p>'), "ic close: SSE office line under forwarded");
 ok(!officeHtml.includes("SSE/SIG/O/"), "office /O/ stripped on IC");
 
 // Manual "Repairs Required" footer overrides the deficiency-derived list

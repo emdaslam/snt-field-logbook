@@ -222,7 +222,7 @@ export function buildCertificateModel(args: {
 
   const rows: CertRow[] = orderedStations.map((station) => {
     const atStation = included.filter((l) => nameOf(l.inspectionStationId) === station);
-    const hours = pickStrongestBand(atStation.map((l) => l.certHours ?? ""));
+    const hours = sumHourBands(atStation.map((l) => l.certHours ?? ""));
     const condition = atStation.some((l) => (l.certCondition ?? "") === "Unsatisfactory")
       ? "Unsatisfactory"
       : "Satisfactory";
@@ -290,18 +290,34 @@ export function buildCertificateModel(args: {
   };
 }
 
-/** Pick the strongest band label present (order = HOURS_BANDS). */
-function pickStrongestBand(values: string[]): string {
-  let bestIdx = -1;
-  let best = "";
+/**
+ * Sum the duration bands across all monthly entries for a station.
+ * Each ">" band adds its strict floor (+1 so `>8 + >8` clears `>16` and
+ * `>4 + >4` clears `>8`); `≤4 Hrs` contributes 2 hrs so a single entry stays
+ * `≤4 Hrs` while three+ short visits step up to `>4 Hrs`.
+ */
+const BAND_MIN_HOURS: Record<string, number> = {
+  "\u22644 Hrs": 2,
+  ">4 Hrs": 5,
+  ">8 Hrs": 9,
+  ">16 Hrs": 17,
+};
+
+function sumHourBands(values: string[]): string {
+  let total = 0;
+  let count = 0;
   for (const v of values) {
-    const idx = (HOURS_BANDS as readonly string[]).indexOf(v);
-    if (idx > bestIdx) {
-      bestIdx = idx;
-      best = v;
+    const h = BAND_MIN_HOURS[v];
+    if (h !== undefined) {
+      total += h;
+      count++;
     }
   }
-  return best;
+  if (count === 0) return "";
+  if (total > 16) return ">16 Hrs";
+  if (total > 8) return ">8 Hrs";
+  if (total > 4) return ">4 Hrs";
+  return "\u22644 Hrs";
 }
 
 /** Whether a log belongs to the station: its movement chain (the entry's
@@ -433,11 +449,15 @@ export function certificateHtml(m: CertModel): string {
     alignText: m.jeLine,
     alignPad: 0,
   });
-  if (certSigBlock) h += certSigBlock;
-  if (m.jeLine) h += `<p class="right" data-space-top="${certSigBlock ? 6 : 26}"><strong>${hEsc(m.jeLine)}</strong></p>`;
   const fwd = m.addressedTo.trim() || `Sr. DSTE/M/${divisionCode(m.division) || "Division"}`;
-  h += `<p data-left="24">Forwarded to ${hEsc(fwd)}</p>`;
-  if (m.sseLine) h += `<p data-left="24" data-space-top="20"><strong>${hEsc(m.sseLine)}</strong></p>`;
+  const topGap = certSigBlock ? 6 : 26;
+  if (certSigBlock) h += certSigBlock;
+  if (m.jeLine) {
+    h += `<p class="cols" data-cols="0,600" data-space-top="${topGap}"><span>Forwarded to ${hEsc(fwd)}</span><span><strong>${hEsc(m.jeLine)}</strong></span></p>`;
+  } else {
+    h += `<p data-space-top="${topGap}">Forwarded to ${hEsc(fwd)}</p>`;
+  }
+  if (m.sseLine) h += `<p data-space-top="18"><strong>${hEsc(m.sseLine)}</strong></p>`;
   return h;
 }
 

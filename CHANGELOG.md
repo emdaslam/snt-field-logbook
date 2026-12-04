@@ -3,6 +3,13 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.51 — 2026-12-04
+
+**Minor: monthly certificate sums time bands per station; Forwarded/SSE footer aligned with JE designation**
+
+- Monthly certificate (`Form S&T./IC.3.3`) now sums the time-spent bands across all monthly entries at the same station (`>8 Hrs` + `>8 Hrs` → `>16 Hrs`, `>4 Hrs` + `>4 Hrs` → `>8 Hrs`) instead of picking only the highest single entry.
+- In the monthly certificate PDF footer, `Forwarded to …` now sits on the same row as the right-side JE designation (`JE/SIG/…`), with the SSE designation directly beneath it, saving extra vertical lines without affecting other exports.
+
 ## 1.7.8.50 — 2026-12-04
 
 **Minor: monthly inspection "Both sides" now clears separate-side dues even when a footplate ride was on the same day**
