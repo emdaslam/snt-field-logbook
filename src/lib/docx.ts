@@ -30,6 +30,22 @@ function tidy(s: string): string {
     .trim();
 }
 
+/** Extract text from an element, preserving <br/> as "\n" (mirrors pdf.ts cellLines). */
+function cellText(el: Element): string {
+  let raw = "";
+  const walk = (n: Node): void => {
+    if (n.nodeType === Node.TEXT_NODE) raw += n.textContent ?? "";
+    else if (n instanceof Element) {
+      if (n.tagName === "BR") raw += "\n";
+      else Array.from(n.childNodes).forEach(walk);
+    }
+  };
+  Array.from(el.childNodes).forEach(walk);
+  const lines = raw.split("\n").map((l) => tidy(l));
+  while (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+  return lines.join("\n");
+}
+
 /** Printable width of the A4 body in points (page 11906 twips minus the
  *  800 + 800 twip side margins), used to size the heading so it fits one line. */
 const WORD_PRINTABLE_PT = (11906 - 800 - 800) / 20;
@@ -135,17 +151,25 @@ function para(
 }
 
 /** One paragraph with fixed columns: each <span> jumps to the next tab stop
- *  (offsets in pts become twips). Used by the TA Journal's header info block
- *  and the days summary so Word mirrors the PDF column alignment. */
-function colsPara(spans: string[], offsets: number[], before = 0): string {
+ *  (offsets in pts become twips). Used by the TA Journal's header info block,
+ *  days summary, and IC/footplate left+right rows so Word mirrors the PDF. */
+function colsPara(spans: string[], offsets: number[], before = 0, printableTwips = 10306): string {
   const indent = Math.round((offsets[0] ?? 0) * 20);
-  const tabs = offsets
-    .slice(1)
-    .map(
-      (o) =>
-        `<w:tab w:val="left" w:pos="${Math.round(Math.max(0, o - (offsets[0] ?? 0)) * 20)}"/>`
-    )
-    .join("");
+  // Two-column `0,600` rows (Para/Annexure, TO/Division, Forwarded/JE) right-align
+  // the second column to the printable page edge instead of overflowing at 12000 twips.
+  const isRightPair = offsets.length === 2 && (offsets[1] ?? 0) >= 500 && printableTwips > 0;
+  const maxOffTwips = Math.max(0, ...offsets.slice(1).map((o) => Math.round((o - (offsets[0] ?? 0)) * 20)));
+  const availTwips = Math.max(1000, printableTwips - indent);
+  const scale = !isRightPair && maxOffTwips > availTwips ? availTwips / maxOffTwips : 1;
+  const tabs = isRightPair
+    ? `<w:tab w:val="right" w:pos="${availTwips}"/>`
+    : offsets
+        .slice(1)
+        .map(
+          (o) =>
+            `<w:tab w:val="left" w:pos="${Math.round(Math.max(0, o - (offsets[0] ?? 0)) * 20 * scale)}"/>`
+        )
+        .join("");
   const runs = spans
     .map((t, i) => {
       if (!t) return "";
@@ -168,7 +192,9 @@ function tableCell(
   plain = false,
   pal: PaletteColors | null = null,
   fillOverride?: string,
-  colorHex?: string
+  colorHex?: string,
+  boldText = false,
+  compact = false
 ): string {
   const fill = fillOverride
     ? fillOverride
@@ -176,28 +202,34 @@ function tableCell(
         ? (plain ? "FFFFFF" : pal ? pal.headHex : "1E1B4B")
         : "FFFFFF";
   const valign = isHead || vAlignMiddle ? '<w:vAlign w:val="center"/>' : "";
+  const mar = compact ? 36 : 80;
+  const sz = compact ? 14 : isHead ? 16 : 18;
+  const contentPara =
+    para(text, {
+      bold: isHead || boldText,
+      color: colorHex ?? (isHead && !plain ? (pal ? pal.headTextHex : "FFFFFF") : undefined),
+      sz,
+      after: compact ? 30 : 60,
+      before: compact ? 20 : 40,
+      centered,
+    }) || "<w:p/>";
   const tcPr =
     `<w:tcPr>` +
     (width ? `<w:tcW w:w="${width}" w:type="dxa"/>` : "") +
     (colSpan > 1 ? `<w:gridSpan w:val="${colSpan}"/>` : "") +
     (rowSpan > 1 ? '<w:vMerge w:val="restart"/>' : "") +
-    `<w:tcMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tcMar>` +
+    `<w:tcMar><w:left w:w="${mar}" w:type="dxa"/><w:right w:w="${mar}" w:type="dxa"/></w:tcMar>` +
     `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` +
     valign +
     `</w:tcPr>` +
-    para(text, {
-      bold: isHead,
-      color: colorHex ?? (isHead && !plain ? (pal ? pal.headTextHex : "FFFFFF") : undefined),
-      sz: isHead ? 16 : 18,
-      after: 60,
-      before: 40,
-      centered,
-    });
+    contentPara;
   return `<w:tc>${tcPr}</w:tc>`;
 }
 
 function buildTable(html: string, plain = false, pal: PaletteColors | null = null, polish: ExportPolish | null = null, printableTwips = 0): string {
   const parsed = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
+  const tblEl = parsed.body.firstElementChild?.querySelector("table");
+  const isMatrix = Boolean(tblEl?.classList.contains("matrix-table"));
   const trs = Array.from(parsed.body.firstElementChild?.querySelectorAll("tr") ?? []);
   if (trs.length === 0) return "";
   // Consecutive leading <tr> rows whose cells are <th> form the header (the TA
@@ -236,10 +268,19 @@ function buildTable(html: string, plain = false, pal: PaletteColors | null = nul
         if (w) widths[col] = String(Math.round(Number(w) * 20));
         const rowSpan = Math.max(1, parseInt(el.getAttribute("rowspan") || "1", 10) || 1);
         const colSpan = Math.max(1, parseInt(el.getAttribute("colspan") || "1", 10) || 1);
-        if (rowSpan > 1) active.set(col, rowSpan - 1);
+        if (rowSpan > 1) {
+          for (let k = 0; k < colSpan; k++) active.set(col + k, rowSpan - 1);
+        }
         col += colSpan;
         if (col > maxCol) maxCol = col;
       }
+      while (active.has(col)) {
+        const left = active.get(col)! - 1;
+        if (left <= 0) active.delete(col);
+        else active.set(col, left);
+        col++;
+      }
+      if (col > maxCol) maxCol = col;
     }
   }
 
@@ -314,14 +355,17 @@ function buildTable(html: string, plain = false, pal: PaletteColors | null = nul
       const isV = (el.getAttribute("class") || "").split(/\s+/).includes("vtext");
       const text = isV
         ? (el.textContent ?? "").replace(/ +/g, "\n")
-        : tidy(el.textContent ?? "");
+        : cellText(el);
       const centered = isV || el.getAttribute("data-align") === "center";
       const vAlignMiddle = centered || el.getAttribute("data-valign") === "middle";
       const colorHex = el.getAttribute("data-color") || undefined;
+      const boldText = Boolean(el.querySelector("strong"));
       cellsHtml.push(
-        tableCell(text, isHead, width, rowSpan, colSpan, centered, vAlignMiddle, plain, pal, isHead ? undefined : rowFill, colorHex)
+        tableCell(text, isHead, width, rowSpan, colSpan, centered, vAlignMiddle, plain, pal, isHead ? undefined : rowFill, colorHex, boldText, isMatrix)
       );
-      if (rowSpan > 1) active.set(col, rowSpan - 1);
+      if (rowSpan > 1) {
+        for (let k = 0; k < colSpan; k++) active.set(col + k, rowSpan - 1);
+      }
       col += colSpan;
     }
     while (active.has(col)) {
@@ -346,8 +390,9 @@ function buildTable(html: string, plain = false, pal: PaletteColors | null = nul
   const borders = borderSides
     .map((b) => `<w:${b} w:val="single" w:sz="12" w:space="0" w:color="${borderColor}"/>`)
     .join("");
+  const tblW = printableTwips > 0 ? `<w:tblW w:w="${printableTwips}" w:type="dxa"/>` : `<w:tblW w:w="0" w:type="auto"/>`;
   return (
-    `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>` +
+    `<w:tbl><w:tblPr>${tblW}` +
     `<w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="autofit"/></w:tblPr>` +
     `<w:tblGrid>${gridCols}</w:tblGrid>` +
     rowsHtml.join("") +
@@ -372,12 +417,13 @@ export function buildDocx(
   const root = parsed.body.firstElementChild;
   const parts: string[] = [];
   const els = root ? Array.from(root.children) : [];
+  const printableTwips = (orientation === "landscape" ? 16838 : 11906) - 800 - 800;
   for (let i = 0; i < els.length; i++) {
     const el = els[i];
     const next = els[i + 1];
     const nextIsTable = next?.tagName?.toLowerCase() === "table";
     const tag = el.tagName.toLowerCase();
-    const text = tidy(el.textContent ?? "");
+    const text = cellText(el);
 
     // Explicit page-break marker (the diary's two-page layout): start a fresh
     // page so the second half of the month begins at the top of page 2.
@@ -433,13 +479,20 @@ export function buildDocx(
         })
       );
     } else if (tag === "p") {
+      if ((el.className || "").split(/\s+/).includes("rule")) {
+        const lineCol = plain ? "000000" : pal ? pal.lineHex : "CBD5E1";
+        parts.push(
+          `<w:p><w:pPr><w:spacing w:before="40" w:after="120"/><w:pBdr><w:bottom w:val="single" w:sz="8" w:space="1" w:color="${lineCol}"/></w:pBdr></w:pPr></w:p>`
+        );
+        continue;
+      }
       if (!text) continue;
       const colsAttr = el.getAttribute("data-cols");
       if (colsAttr) {
         const spans = Array.from(el.querySelectorAll("span")).map((s) => tidy(s.textContent ?? ""));
         const offsets = colsAttr.split(",").map((s) => Number(s.trim()) || 0);
         const before = Math.round((Number(el.getAttribute("data-space-top")) || 0) * 20);
-        parts.push(colsPara(spans, offsets, before));
+        parts.push(colsPara(spans, offsets, before, printableTwips));
         continue;
       }
       const meta = el.className.includes("meta") || el.className.includes("empty");
@@ -472,13 +525,16 @@ export function buildDocx(
         }
         parts.push(`<w:p><w:pPr>${pPrParts.join("")}</w:pPr>${runs}</w:p>`);
       } else {
+        const dataSize = Number(el.getAttribute("data-size"));
         parts.push(
           para(text, {
             bold: !!el.querySelector("strong"),
             italic: meta,
             color: meta ? (plain ? undefined : "64748B") : undefined,
-            sz: 18,
+            sz: dataSize > 0 ? Math.round(dataSize * 2) : 18,
+            before: Math.round((Number(el.getAttribute("data-space-top")) || 0) * 20),
             after: 160,
+            centered: el.className.includes("centered"),
             indent: Math.round((Number(el.getAttribute("data-left")) || 0) * 20),
             alignRight: el.className.includes("right"),
             indentRight: el.className.includes("right") ? rightPad : undefined,
@@ -493,7 +549,6 @@ export function buildDocx(
         }
       }
     } else if (tag === "table") {
-      const printableTwips = (orientation === "landscape" ? 16838 : 11906) - 800 - 800;
       const tbl = buildTable(el.outerHTML, plain, pal, polish, printableTwips);
       if (tbl) {
         parts.push(tbl);

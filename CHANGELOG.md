@@ -3,6 +3,14 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.53 — 2026-12-04
+
+**Minor: Word (.docx) export preserves line breaks & signal visibility grid; SSE/JE designations aligned on one row**
+
+- Fixed in `src/lib/docx.ts`: `<br/>` line breaks inside table cells and paragraphs are now preserved as Word line breaks (`Repairs done`, `Repairs Required`, multi-line headings, and date/time cells no longer collapse onto a single continuous line).
+- Fixed in `src/lib/docx.ts`: empty `<th>`/`<td>` cells now emit `<w:p/>` inside `<w:tc>`, multi-column `rowspan`/`colspan` grids track all spanned columns, `matrix-table` uses compact padding/font so the Signal Visibility table renders cleanly, `<p class="centered">` and `<p class="rule">` are honoured, and `data-cols="0,600"` right-aligns to the printable margin.
+- In both the IC certificate and foot plate footers (`src/lib/certificate.ts`), `Forwarded to …` sits above and `SSE/SIG/…` aligns on the same row as `JE/SIG/…`.
+
 ## 1.7.8.52 — 2026-12-04
 
 **Minor: foot plate PDF footer aligned with JE designation (matching IC certificate)**

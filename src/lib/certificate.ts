@@ -450,14 +450,16 @@ export function certificateHtml(m: CertModel): string {
     alignPad: 0,
   });
   const fwd = m.addressedTo.trim() || `Sr. DSTE/M/${divisionCode(m.division) || "Division"}`;
-  const topGap = certSigBlock ? 6 : 26;
+  h += `<p data-space-top="12">Forwarded to ${hEsc(fwd)}</p>`;
   if (certSigBlock) h += certSigBlock;
-  if (m.jeLine) {
-    h += `<p class="cols" data-cols="0,600" data-space-top="${topGap}"><span>Forwarded to ${hEsc(fwd)}</span><span><strong>${hEsc(m.jeLine)}</strong></span></p>`;
-  } else {
-    h += `<p data-space-top="${topGap}">Forwarded to ${hEsc(fwd)}</p>`;
+  const sigGap = certSigBlock ? 4 : 20;
+  if (m.sseLine && m.jeLine) {
+    h += `<p class="cols" data-cols="0,600" data-space-top="${sigGap}"><span><strong>${hEsc(m.sseLine)}</strong></span><span><strong>${hEsc(m.jeLine)}</strong></span></p>`;
+  } else if (m.sseLine) {
+    h += `<p data-space-top="${sigGap}"><strong>${hEsc(m.sseLine)}</strong></p>`;
+  } else if (m.jeLine) {
+    h += `<p class="right" data-space-top="${sigGap}"><strong>${hEsc(m.jeLine)}</strong></p>`;
   }
-  if (m.sseLine) h += `<p data-space-top="18"><strong>${hEsc(m.sseLine)}</strong></p>`;
   return h;
 }
 
@@ -975,13 +977,15 @@ const divisionSection = spec.division
     alignPad: 0,
   });
   const fwd = forwardedTo || "Sr. DSTE/M/Division";
-  const topGap = fpSigBlock ? 2 : 25;
+  h += `<p data-space-top="12">Forwarded to ${hEsc(fwd)}</p>`;
   if (fpSigBlock) h += fpSigBlock;
-  if (spec.designation) {
-    h += `<p class="cols" data-cols="0,600" data-space-top="${topGap}"><span>Forwarded to ${hEsc(fwd)}</span><span><strong>${hEsc(spec.designation)}</strong></span></p>`;
-  } else {
-    h += `<p data-space-top="${topGap}">Forwarded to ${hEsc(fwd)}</p>`;
+  const sigGap = fpSigBlock ? 4 : 20;
+  if (sseLine && spec.designation) {
+    h += `<p class="cols" data-cols="0,600" data-space-top="${sigGap}"><span><strong>${hEsc(sseLine)}</strong></span><span><strong>${hEsc(spec.designation)}</strong></span></p>`;
+  } else if (sseLine) {
+    h += `<p data-space-top="${sigGap}"><strong>${hEsc(sseLine)}</strong></p>`;
+  } else if (spec.designation) {
+    h += `<p class="right" data-space-top="${sigGap}"><strong>${hEsc(spec.designation)}</strong></p>`;
   }
-  if (sseLine) h += `<p data-space-top="16"><strong>${hEsc(sseLine)}</strong></p>`;
   return h;
 }

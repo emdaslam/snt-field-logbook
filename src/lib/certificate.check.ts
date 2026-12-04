@@ -390,10 +390,10 @@ ok(nightOnlySpecs.every((s) => s.shift === "NIGHT"), "both printed sheets are NI
 ok(nightOnlySpecs.map((s) => s.direction).join(",") === "Down,Up", "journeys print in ride order (Down out, Up back)");
 ok(footplateSheetKey(63, 1) === "63:1", "sheet key is log id + spec index");
 
-// forward endorsement aligned on the left with designation on the right, SSE countersign below it (like IC cert)
+// forward endorsement on left, SSE and JE designations aligned on the same row below it
 const ftrHtml = footplateFormHtml(bothSpecs[0], "", "2026-07", "Sr DSTE/M/GTL", "SSE/SIG/JMDG");
-ok(ftrHtml.includes('class="cols" data-cols="0,600" data-space-top="25"><span>Forwarded to Sr DSTE/M/GTL</span><span><strong>JE/SIG/JMDG</strong></span>'), "forwarded endorsement aligned with JE designation");
-ok(ftrHtml.includes('<p data-space-top="16"><strong>SSE/SIG/JMDG</strong></p>'), "SSE countersign below forwarded on left");
+ok(ftrHtml.includes('<p data-space-top="12">Forwarded to Sr DSTE/M/GTL</p>'), "forwarded endorsement on left");
+ok(ftrHtml.includes('class="cols" data-cols="0,600" data-space-top="20"><span><strong>SSE/SIG/JMDG</strong></span><span><strong>JE/SIG/JMDG</strong></span>'), "SSE and JE designations aligned on same row");
 // a log saved before per-journey sheets falls back to the shared shift sheet
 const oldBoth = footplateFormSpecs(
   { ...bothTrip, footplateObs: { day: upForm, night: null } } as DailyLog,
@@ -538,8 +538,8 @@ ok(pcmHtml.includes("----</td>"), "pcdo column: stations absent from the PDF pri
 ok(allMonth.some((l) => l.workDone === "Track bond wires replaced") && !pcmHtml.includes("bond wires"), "pcdo column: log narratives ignored when PDF attached");
 
 // IC certificate countersign block prints unconditionally now
-ok(pcmHtml.includes("<span>Forwarded to Sr DSTE/M/GTL</span>"), "ic close: forwarded with details");
-ok(pcmHtml.includes('class="cols" data-cols="0,600" data-space-top="26"><span>Forwarded to Sr DSTE/M/GTL</span><span><strong>JE/SIG/JMDG</strong></span>'), "ic close: forwarded aligned with JE designation");
+ok(pcmHtml.includes('<p data-space-top="12">Forwarded to Sr DSTE/M/GTL</p>'), "ic close: forwarded with details");
+ok(pcmHtml.includes('class="cols" data-cols="0,600" data-space-top="20"><span><strong>SSE/SIG/JMDG</strong></span><span><strong>JE/SIG/JMDG</strong></span>'), "ic close: SSE and JE designations aligned");
 ok(!pcmHtml.includes('class="sig"') && !pcmHtml.includes('class="fwd"'), "ic close: legacy classes retired");
 
 // Multiple monthly entries at the same station sum their hour bands (>8 + >8 => >16 Hrs)
@@ -577,7 +577,7 @@ const officeHtml = certificateHtml(
   buildCertificateModel({ included, allMonthLogs: [], stations, deficiencies: [], staff: officeStaff, extra: bareExtra, yearMonth: "2026-07" })
 );
 ok(officeHtml.includes("<span>Through SSE/SIG/JMDG</span>"), "through falls back to office under TO");
-ok(officeHtml.includes('<p data-space-top="18"><strong>SSE/SIG/JMDG</strong></p>'), "ic close: SSE office line under forwarded");
+ok(officeHtml.includes('class="cols" data-cols="0,600" data-space-top="20"><span><strong>SSE/SIG/JMDG</strong></span><span><strong>JE/SIG/JMDG</strong></span>'), "ic close: SSE office line aligned with JE");
 ok(!officeHtml.includes("SSE/SIG/O/"), "office /O/ stripped on IC");
 
 // Manual "Repairs Required" footer overrides the deficiency-derived list
