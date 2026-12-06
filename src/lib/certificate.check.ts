@@ -16,6 +16,7 @@ import {
   prefillFromLast,
   prefillJourneyObs,
   matrixTickCount,
+  stationSignals,
   footplateSheetKey,
   monthUpper,
   monthName,
@@ -272,6 +273,40 @@ const seeded = footplateFormSpecs(trip, staff, extra, [
 ]);
 ok(seeded[0].form.matrix.length === 3, "empty matrix seeded with all section stations");
 ok(seeded[0].form.matrix[0].stationName === "KLKA" && seeded[0].form.matrix[2].stationName === "JMDG", "seed rows in register order");
+
+// ── per-station, per-direction signal columns ──────────────────────────────
+// Each station names its own signals and the Up/Down lists differ; the printed
+// grid uses the sheet's direction, in the entered order.
+ok(
+  stationSignals({ signalsUp: ["D", "H", "S"], signalsDown: ["A", "B"] }, "Up").join(",") === "D,H,S",
+  "up signals kept in entered order"
+);
+ok(
+  stationSignals({ signalsUp: ["D", "H", "S"], signalsDown: ["A", "B"] }, "Down").join(",") === "A,B",
+  "down signals kept in entered order"
+);
+ok(
+  stationSignals({ signalsUp: [], signalsDown: ["A"] }, "Up").join(",") === "A",
+  "empty up falls back to down"
+);
+ok(stationSignals({}).join(",") === "D,H,S,AD", "no config falls back to default set");
+
+const sigForm: ObsShiftForm = {
+  ...emptyShiftForm(),
+  matrix: [
+    { stationId: 1, stationName: "AAA", signalsUp: ["D", "H"], signalsDown: ["X", "Y"], lamps: { H: ["G"], X: ["R"] }, visibility: "Good", led: "Good", interference: false },
+    { stationId: 2, stationName: "BBB", signalsUp: ["S"], signalsDown: ["Z"], lamps: {}, visibility: "Good", led: "Good", interference: false },
+  ],
+};
+const upSheet = footplateFormHtml({ ...specs[0], direction: "Up", form: sigForm }, "", "2026-07", "", "");
+ok(upSheet.includes(">D</th>") && upSheet.includes(">H</th>"), "up sheet shows station 1 up signals");
+ok(!upSheet.includes(">X</th>") && !upSheet.includes(">Z</th>"), "up sheet omits down signals");
+ok((upSheet.match(/colspan="2" data-align="center">AAA/) !== null), "station 1 spans its 2 up signals");
+ok((upSheet.match(/colspan="1" data-align="center">BBB/) !== null), "station 2 spans its 1 up signal");
+const downSheet = footplateFormHtml({ ...specs[0], direction: "Down", form: sigForm }, "", "2026-07", "", "");
+ok(downSheet.includes(">X</th>") && downSheet.includes(">Y</th>"), "down sheet shows station 1 down signals");
+ok(!downSheet.includes(">D</th>") && !downSheet.includes(">S</th>"), "down sheet omits up signals");
+ok(downSheet.includes('data-align="center">\u221A</td>'), "down signal tick printed");
 const sh = footplateFormHtml(seeded[0], staff.railwayZone ?? "", "2026-07", extra.addressedTo, extra.throughLine);
 // visibility grid mirrors the sample: bold merged stubs, option rows, √ ticks
 ok(sh.includes(">Station wise signal visibility Details<"), "grid heading matches sample casing");

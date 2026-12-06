@@ -27,6 +27,12 @@ export const stations = pgTable("stations", {
   // Travel time range (minutes) from the headquarters to this station.
   travelMin: integer("travel_min").default(0).notNull(),
   travelMax: integer("travel_max").default(0).notNull(),
+  // Signal names of this station, per travel direction, in the order they
+  // print as the visibility-matrix columns. Each station has its own signals,
+  // and the Up and Down directions differ, so they are configured separately.
+  // Empty = fall back to the default D/H/S/AD set.
+  signalsUp: jsonb("signals_up").$type<string[]>().default([]).notNull(),
+  signalsDown: jsonb("signals_down").$type<string[]>().default([]).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

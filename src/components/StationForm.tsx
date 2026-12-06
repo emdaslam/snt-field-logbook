@@ -16,6 +16,10 @@ export type StationDraft = {
   variableKm: string;
   travelMin: string;
   travelMax: string;
+  /** Up-direction signal names, comma separated, in print order (e.g. "D, H, S"). */
+  signalsUp: string;
+  /** Down-direction signal names, comma separated, in print order. */
+  signalsDown: string;
 };
 
 export const EMPTY_STATION_DRAFT: StationDraft = {
@@ -25,7 +29,20 @@ export const EMPTY_STATION_DRAFT: StationDraft = {
   variableKm: "",
   travelMin: "",
   travelMax: "",
+  signalsUp: "",
+  signalsDown: "",
 };
+
+/** Split a comma/space separated signal list into trimmed, de-duplicated
+ *  names, preserving entry order. */
+export function parseSignals(raw: string): string[] {
+  const out: string[] = [];
+  for (const part of raw.split(/[,\n]+/)) {
+    const s = part.trim();
+    if (s && !out.some((x) => x.toLowerCase() === s.toLowerCase())) out.push(s);
+  }
+  return out;
+}
 
 /**
  * Turns a draft into the API payload. The distance marker only applies to
@@ -41,6 +58,8 @@ export function stationPayload(draft: StationDraft): Partial<Station> {
     variableKm: draft.distanceFromHq === "variable" ? draft.variableKm.trim() || null : null,
     travelMin: min,
     travelMax: max,
+    signalsUp: parseSignals(draft.signalsUp),
+    signalsDown: parseSignals(draft.signalsDown),
   };
 }
 
@@ -112,6 +131,28 @@ export function StationFields({
           placeholder="0"
           value={draft.travelMax}
           onChange={(e) => onChange({ ...draft, travelMax: e.target.value })}
+        />
+      </div>
+      <div className="mt-1 w-full">
+        <span className="mb-1 block text-[11px] font-medium text-slate-600">
+          Signals — UP direction (in print order, comma separated)
+        </span>
+        <input
+          className={`${inputClass} w-full`}
+          placeholder="e.g. D, H, S, AD"
+          value={draft.signalsUp}
+          onChange={(e) => onChange({ ...draft, signalsUp: e.target.value })}
+        />
+      </div>
+      <div className="w-full">
+        <span className="mb-1 block text-[11px] font-medium text-slate-600">
+          Signals — DOWN direction (in print order, comma separated)
+        </span>
+        <input
+          className={`${inputClass} w-full`}
+          placeholder="e.g. D, H, S, AD"
+          value={draft.signalsDown}
+          onChange={(e) => onChange({ ...draft, signalsDown: e.target.value })}
         />
       </div>
     </div>

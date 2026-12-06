@@ -475,15 +475,42 @@ function monthShort(iso: string): string {
 
 export type ObsAnswers = Record<string, string>;
 
-export type MatrixSlot = "D" | "H" | "S" | "AD";
-export const MATRIX_SLOTS: MatrixSlot[] = ["D", "H", "S", "AD"];
-export const SLOT_LABEL: Record<MatrixSlot, string> = {
+/** Default signal names used when a station has none of its own. Signals are
+ *  configured per station (Settings ▸ Manage Stations) because each station
+ *  carries a different set; this is only the fallback. */
+export const DEFAULT_SIGNALS = ["D", "H", "S", "AD"] as const;
+
+/** A station signal name (the column key in the visibility matrix). Free-form
+ *  now — each station names its own signals. */
+export type MatrixSlot = string;
+export const MATRIX_SLOTS: string[] = [...DEFAULT_SIGNALS];
+export const SLOT_LABEL: Record<string, string> = {
   D: "Distant",
   H: "Home",
   S: "Starter",
   AD: "Adv. Starter",
 };
 export const MATRIX_LAMPS = ["YY", "G", "Y", "R"] as const;
+
+/** A station's signal names in the order they print (left to right), for one
+ *  travel direction. Falls back to the other direction's list, then to
+ *  {@link DEFAULT_SIGNALS} when none are configured. */
+export function stationSignals(
+  s:
+    | { signalsUp?: string[] | null; signalsDown?: string[] | null }
+    | null
+    | undefined,
+  direction?: "Up" | "Down" | ""
+): string[] {
+  const clean = (list?: string[] | null) =>
+    (list ?? []).map((x) => x.trim()).filter(Boolean);
+  const up = clean(s?.signalsUp);
+  const down = clean(s?.signalsDown);
+  const pick =
+    direction === "Up" ? up : direction === "Down" ? down : up.length ? up : down;
+  const list = pick.length ? pick : up.length ? up : down;
+  return list.length ? list : [...MATRIX_SLOTS];
+}
 
 /** Option rows of the Visibility / LED brightness groups — a station's
  *  stored grade is ticked across its four signal columns like the sample. */
@@ -493,6 +520,12 @@ export const OBS_LED_OPTIONS = ["Excellent", "Very Good", "Good", "Out of focus"
 export type ObsMatrixStation = {
   stationId: number | null;
   stationName: string;
+  /** Signal names of this station per direction, in print order (left to
+   *  right). Snapshotted from the station's settings when the row is added so
+   *  a later rename in Settings doesn't retro-rewrite old sheets. Empty/absent
+   *  = default set. */
+  signalsUp?: string[];
+  signalsDown?: string[];
   lamps: Partial<Record<MatrixSlot, string[]>>;
   visibility: string;
   led: string;
@@ -696,10 +729,16 @@ export function normalizeObs(o: FootplateObs | null | undefined): FootplateObs {
   };
 }
 
-/** Tick count across the matrix — smoke-test hook. */
+/** Tick count across the matrix — smoke-test hook. Counts every recorded
+ *  lamp in every slot (independent of the station's configured signal names). */
 export function matrixTickCount(f: ObsShiftForm): number {
   return f.matrix.reduce(
-    (n, st) => n + MATRIX_SLOTS.reduce((m, sl) => m + (st.lamps[sl]?.length ?? 0), 0),
+    (n, st) =>
+      n +
+      Object.values(st.lamps).reduce(
+        (m, arr) => m + (Array.isArray(arr) ? arr.length : 0),
+        0
+      ),
     0
   );
 }
@@ -744,7 +783,12 @@ export function footplateFormSpecs(
   l: DailyLog,
   staff?: Staff | null,
   extra?: CertExtra,
-  stations?: { id: number; name: string }[]
+  stations?: {
+    id: number;
+    name: string;
+    signalsUp?: string[] | null;
+    signalsDown?: string[] | null;
+  }[]
 ): FootPlateFormSpec[] {
   const obs = normalizeObs(l.footplateObs);
   const rides = footplateRidesOf(l);
@@ -752,10 +796,14 @@ export function footplateFormSpecs(
   const nameOf = (id: number | null) => stations?.find((s) => s.id === id)?.name ?? "";
 
   // Full station register as seed rows (list order) — the printed matrix
-  // mirrors the office sample, which lists every station of the section.
+  // mirrors the office sample, which lists every station of the section. Each
+  // row snapshots both directions' signal lists so the sheet's own direction
+  // picks its columns at print time.
   const seededMatrix: ObsMatrixStation[] = (stations ?? []).map((s) => ({
     stationId: s.id,
     stationName: s.name,
+    signalsUp: stationSignals(s, "Up"),
+    signalsDown: stationSignals(s, "Down"),
     lamps: {},
     visibility: "Good",
     led: "Very Good",
@@ -913,16 +961,18 @@ const divisionSection = spec.division
   // table, a bold stub column grouping the option rows (Signal Lamp /
   // Visibility / LED brightness as real merged cells — autoTable wraps the
   // label inside the rowspan, no rotated-letter overlay), each station a
-  // four-column block (D/H/S/AD), stored answers as a √ in every sub-cell.
-  // Stations print in added order, left to right.
+  // block of its OWN signals (D/H/S/A … in the order set in Settings), stored
+  // answers as a √ in every sub-cell. Stations print in added order, left to
+  // right, exactly as entered.
   const tick = (cond: boolean) => `<td data-font="rupee" data-align="center">${cond ? "\u221A" : ""}</td>`;
+  const stationSlots = f.matrix.map((s) => stationSignals(s, spec.direction));
   const optionRow = (label: string, opts: readonly string[], hit: (s: ObsMatrixStation, opt: string) => boolean): string => {
     let t = "";
     opts.forEach((opt, oi) => {
       t += `<tr>${oi === 0 ? `<td rowspan="${opts.length}"><strong>${hEsc(label)}</strong></td>` : ""}<td>${hEsc(opt)}</td>`;
-      for (const s of f.matrix) {
-        for (let c = 0; c < MATRIX_SLOTS.length; c++) t += tick(hit(s, opt));
-      }
+      f.matrix.forEach((s, si) => {
+        for (let c = 0; c < stationSlots[si].length; c++) t += tick(hit(s, opt));
+      });
       t += `</tr>`;
     });
     return t;
@@ -940,27 +990,29 @@ const divisionSection = spec.division
 
   h += `<h3>Station wise signal visibility Details</h3>`;
   h += `<table class="matrix-table" data-valign="middle"><thead><tr><th></th><th></th>`;
-  for (const s of f.matrix) h += `<th colspan="${MATRIX_SLOTS.length}" data-align="center">${hEsc(s.stationName)}</th>`;
+  f.matrix.forEach((s, si) => {
+    h += `<th colspan="${stationSlots[si].length}" data-align="center">${hEsc(s.stationName)}</th>`;
+  });
   h += `</tr><tr><th></th><th></th>`;
-  for (const _s of f.matrix) {
-    for (const sl of MATRIX_SLOTS) h += `<th data-align="center">${sl}</th>`;
-  }
+  f.matrix.forEach((_s, si) => {
+    for (const sl of stationSlots[si]) h += `<th data-align="center">${hEsc(sl)}</th>`;
+  });
   h += `</tr></thead><tbody>`;
   MATRIX_LAMPS.forEach((lamp, li) => {
     h += `<tr>${li === 0 ? `<td rowspan="${MATRIX_LAMPS.length}"><strong>Signal Lamp</strong></td>` : ""}<td>${hEsc(lamp)}</td>`;
-    for (const s of f.matrix) {
-      for (const sl of MATRIX_SLOTS) h += tick(Boolean(s.lamps[sl]?.includes(lamp)));
-    }
+    f.matrix.forEach((s, si) => {
+      for (const sl of stationSlots[si]) h += tick(Boolean(s.lamps[sl]?.includes(lamp)));
+    });
     h += `</tr>`;
   });
   h += optionRow("Visibility", [...OBS_VIS_OPTIONS, "Reason (Code)"], (s, opt) => s.visibility === opt);
   h += optionRow("LED brightness", OBS_LED_OPTIONS, (s, opt) => s.led === opt);
   h += `<tr><td colspan="2">Interference from fixed light / Tree branches / other structures</td>`;
-  for (const s of f.matrix) {
-    h += `<td colspan="${MATRIX_SLOTS.length}" data-align="center">${
+  f.matrix.forEach((s, si) => {
+    h += `<td colspan="${stationSlots[si].length}" data-align="center">${
       s.via ? "" : s.interference ? "YES" : "NO"
     }</td>`;
-  }
+  });
   h += `</tr></tbody></table>`;
 
   h += `<table class="obs-table" data-valign="middle"><tbody>` +

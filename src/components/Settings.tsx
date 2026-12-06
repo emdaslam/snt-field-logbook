@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { inputClass, PrimaryButton, Chip, Modal, Field } from "./ui";
 import { DEPARTMENTS, STATION_DISTANCE_LABEL, STATION_DISTANCE_OPTIONS, variableKmText, type StationDistance } from "@/lib/types";
 import { RAILWAY_ZONES, DEFAULT_RAILWAY_ZONE, divisionsOf, defaultDivisionFor, railwayLabel } from "@/lib/railways";
-import { EMPTY_STATION_DRAFT, StationFields, stationPayload, type StationDraft } from "./StationForm";
+import { EMPTY_STATION_DRAFT, StationFields, stationPayload, parseSignals, type StationDraft } from "./StationForm";
 import { FeatureTutorials } from "./FeatureTutorials";
 import { BackupModal } from "./BackupModal";
 import { RestoreModal } from "./RestoreModal";
@@ -1445,6 +1445,8 @@ function StationEditor({ station, onClose }: { station: Station; onClose: () => 
     variableKm: station.variableKm != null ? String(station.variableKm) : "",
     travelMin: isHq ? "0" : String(station.travelMin ?? 0),
     travelMax: isHq ? "0" : String(station.travelMax ?? 0),
+    signalsUp: (station.signalsUp ?? []).join(", "),
+    signalsDown: (station.signalsDown ?? []).join(", "),
   });
   const [saving, setSaving] = useState(false);
 
@@ -1465,6 +1467,8 @@ function StationEditor({ station, onClose }: { station: Station; onClose: () => 
           : null,
       travelMin: isHq ? 0 : min,
       travelMax: isHq ? 0 : max,
+      signalsUp: parseSignals(form.signalsUp),
+      signalsDown: parseSignals(form.signalsDown),
     });
     setSaving(false);
     onClose();
@@ -1539,6 +1543,30 @@ function StationEditor({ station, onClose }: { station: Station; onClose: () => 
               e.g. 40 to 55 — the range the trip typically takes.
             </span>
           )}
+        </Field>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <Field label="Signals — UP direction">
+          <input
+            className={inputClass}
+            placeholder="e.g. D, H, S, AD"
+            value={form.signalsUp}
+            onChange={(e) => setForm({ ...form, signalsUp: e.target.value })}
+          />
+          <span className="mt-1 block text-xs text-slate-500">
+            Signal names in the order they should print, comma separated.
+          </span>
+        </Field>
+        <Field label="Signals — DOWN direction">
+          <input
+            className={inputClass}
+            placeholder="e.g. D, H, S, AD"
+            value={form.signalsDown}
+            onChange={(e) => setForm({ ...form, signalsDown: e.target.value })}
+          />
+          <span className="mt-1 block text-xs text-slate-500">
+            Up and Down differ — enter this station&apos;s Down signals separately.
+          </span>
         </Field>
       </div>
       <div className="mt-4 flex justify-end">

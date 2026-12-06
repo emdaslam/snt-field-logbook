@@ -3,6 +3,14 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.55 — 2026-12-06
+
+**Minor: per-station, per-direction signals in the foot plate visibility table**
+
+- Each station now carries its own signal names, configured separately for the UP and DOWN directions, in the order they should print (`src/db/schema.ts` — `signalsUp` / `signalsDown`; `src/components/StationForm.tsx`, `src/components/Settings.tsx`, `src/lib/api.ts`). The station editor in Settings has UP and DOWN signal fields; comma-separated, kept in entry order.
+- The foot plate observation matrix (`src/components/Forms.tsx`) now asks for each station's signals as entered, and shows the UP list on Up sheets and the DOWN list on Down sheets (falls back to the other direction, then to the default `D, H, S, AD`).
+- The printed grid (`src/lib/certificate.ts`) prints each station's block with its own signals — and the sheet's travel direction decides which — instead of the fixed D/H/S/AD columns; column order matches the order the station was added and the order its signals were entered. Stations still print left to right in added order.
+
 ## 1.7.8.54 — 2026-12-06
 
 **Minor: all Indian Railways leave types, muster LAP code fix, centered signature, signature unchecked by default**

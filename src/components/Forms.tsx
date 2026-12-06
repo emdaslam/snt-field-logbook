@@ -68,7 +68,6 @@ import {
   GENERAL_ITEMS,
   HOURS_BANDS,
   MATRIX_LAMPS,
-  MATRIX_SLOTS,
   OBS_LED_OPTIONS,
   OBS_VIS_OPTIONS,
   SIGNALLING_ITEMS,
@@ -81,6 +80,7 @@ import {
   pastJourneySheets,
   prefillFromLast,
   prefillJourneyObs,
+  stationSignals,
   type GearCondition,
   type MatrixSlot,
   type ObsMatrixStation,
@@ -1308,6 +1308,7 @@ export function DailyLogForm({
       return {
         key: footplateJourneyKey(i, tr.shift, tr.dir),
         shift,
+        dir: tr.dir,
         label: `${tr.shift}${tr.dir ? ` ${tr.dir}` : ""}${fpRides.length > 1 ? ` · ride ${i + 1}` : ""}${trainNo ? ` · ${trainNo}` : ""}`,
         details,
         prefill: prefillJourneyObs(pastJourneyObs, tr.shift, tr.dir, trainNo) ?? undefined,
@@ -4085,10 +4086,14 @@ function ObsMatrixEditor({
   value,
   onChange,
   stations,
+  direction = "",
 }: {
   value: ObsMatrixStation[];
   onChange: (v: ObsMatrixStation[]) => void;
   stations: Station[];
+  /** Travel direction of the current sheet — picks each station's UP or DOWN
+   *  signal list for the lamp rows. Empty falls back to UP, then DOWN. */
+  direction?: "Up" | "Down" | "";
 }) {
   const remaining = stations.filter((s) => !value.some((m) => m.stationId === s.id));
   const addStation = (idStr: string, via: boolean) => {
@@ -4096,12 +4101,16 @@ function ObsMatrixEditor({
     const s = stations.find((x) => x.id === Number(idStr));
     if (!s) return;
     // Rows print in array order — first added is left-most in the exported
-    // grid. Regular stations get grade dropdowns; via stations only discs.
+    // grid. Each row snapshots BOTH directions' signal names so the sheet's
+    // own direction picks its columns. Regular stations get grade dropdowns;
+    // via stations only discs.
+    const signalsUp = stationSignals(s, "Up");
+    const signalsDown = stationSignals(s, "Down");
     onChange([
       ...value,
       via
-        ? { stationId: s.id, stationName: s.name, lamps: {}, visibility: "", led: "", interference: false, via: true }
-        : { stationId: s.id, stationName: s.name, lamps: {}, visibility: "Good", led: "Very Good", interference: false },
+        ? { stationId: s.id, stationName: s.name, signalsUp, signalsDown, lamps: {}, visibility: "", led: "", interference: false, via: true }
+        : { stationId: s.id, stationName: s.name, signalsUp, signalsDown, lamps: {}, visibility: "Good", led: "Very Good", interference: false },
     ]);
   };
   const patch = (i: number, p: Partial<ObsMatrixStation>) =>
@@ -4156,9 +4165,12 @@ function ObsMatrixEditor({
             </button>
           </div>
           <div className="space-y-1">
-            {MATRIX_SLOTS.map((slot) => (
+            {stationSignals(st, direction).map((slot) => (
               <div key={slot} className="flex items-center gap-1.5">
-                <span className="w-20 flex-shrink-0 text-[10px] text-slate-500">{SLOT_LABEL[slot]}</span>
+                <span className="w-20 flex-shrink-0 text-[10px] text-slate-500" title={SLOT_LABEL[slot] ?? ""}>
+                  {slot}
+                  {SLOT_LABEL[slot] ? <span className="text-slate-400"> · {SLOT_LABEL[slot]}</span> : null}
+                </span>
                 {MATRIX_LAMPS.map((lamp) => (
                   <button
                     key={lamp}
@@ -4233,6 +4245,9 @@ function ObsSheetsEditor({
   journeys?: {
     key: string;
     shift: "day" | "night";
+    /** Travel direction of this train leg ("Up" / "Down" / ""), used to pick
+     *  each station's direction-specific signals for the matrix. */
+    dir?: "Up" | "Down" | "";
     label: string;
     /** The journey's own footplate details (train / engine / LP / ALP). */
     details?: string;
@@ -4249,6 +4264,7 @@ function ObsSheetsEditor({
     key: string;
     label: string;
     shift: "day" | "night";
+    dir: "Up" | "Down" | "";
     details?: string;
     prefill?: ObsShiftForm;
   }[] = perJourney
@@ -4256,12 +4272,13 @@ function ObsSheetsEditor({
         key: j.key,
         label: j.label,
         shift: j.shift,
+        dir: j.dir ?? "",
         details: j.details,
         prefill: j.prefill,
       }))
     : [
-        ...(dayActive ? [{ key: "day", label: "☀ Day sheet", shift: "day" as const }] : []),
-        ...(nightActive ? [{ key: "night", label: "🌙 Night sheet", shift: "night" as const }] : []),
+        ...(dayActive ? [{ key: "day", label: "☀ Day sheet", shift: "day" as const, dir: "" as const }] : []),
+        ...(nightActive ? [{ key: "night", label: "🌙 Night sheet", shift: "night" as const, dir: "" as const }] : []),
       ];
   const [tab, setTab] = useState<string>(tabs[0]?.key ?? "day");
   const [open, setOpen] = useState(false);
@@ -4348,6 +4365,7 @@ function ObsSheetsEditor({
             value={active.matrix}
             onChange={(matrix) => setActive({ ...active, matrix })}
             stations={stations}
+            direction={current?.dir ?? ""}
           />
           <ObsChecklist
             title="Train running items"

@@ -60,6 +60,8 @@ export const api = {
         variableKm: b.variableKm ?? null,
         travelMin: b.travelMin ?? 0,
         travelMax: b.travelMax ?? 0,
+        signalsUp: Array.isArray(b.signalsUp) ? b.signalsUp : [],
+        signalsDown: Array.isArray(b.signalsDown) ? b.signalsDown : [],
       }) as unknown as Promise<Station>;
     },
     update: (b: Partial<Station>) => {
@@ -71,6 +73,8 @@ export const api = {
         variableKm: b.variableKm ?? null,
         travelMin: b.travelMin ?? 0,
         travelMax: b.travelMax ?? 0,
+        signalsUp: Array.isArray(b.signalsUp) ? b.signalsUp : [],
+        signalsDown: Array.isArray(b.signalsDown) ? b.signalsDown : [],
       }) as unknown as Promise<Station>;
     },
     remove: (id: number) => {
