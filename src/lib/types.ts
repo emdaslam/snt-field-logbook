@@ -140,7 +140,24 @@ export const MOVEMENT_LABEL: Record<string, string> = {
   footplate: "Footplate",
 };
 
-export const LEAVE_KINDS = ["CL", "LAP", "SICK"] as const;
+/** Indian Railways leave codes — most used (CL, LAP, SICK) first. */
+export const LEAVE_KINDS_PRIMARY = ["CL", "LAP", "SICK"] as const;
+export const LEAVE_KINDS_OTHER = [
+  "LHAP",
+  "COMM",
+  "SCL",
+  "RH",
+  "LND",
+  "EOL",
+  "ML",
+  "PL",
+  "CCL",
+  "SL",
+  "IOD",
+  "COMP",
+  "SPCL",
+] as const;
+export const LEAVE_KINDS = [...LEAVE_KINDS_PRIMARY, ...LEAVE_KINDS_OTHER] as const;
 export type LeaveKind = (typeof LEAVE_KINDS)[number];
 
 /** True for Rest / Leave / CR / NH entries — no TA; remarks stay in-app. */
@@ -331,5 +348,5 @@ export function variableKmText(km: number | string | null | undefined): string |
 }
 
 /** App version shown in Settings → About. Bump alongside android/app/build.gradle. */
-export const APP_VERSION_BASE = "1.7.8.53";
+export const APP_VERSION_BASE = "1.7.8.54";
 export const APP_VERSION = APP_VERSION_BASE;

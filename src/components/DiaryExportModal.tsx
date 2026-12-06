@@ -25,7 +25,7 @@ export function DiaryExportModal({
   const [mode, setMode] = useState<Mode>(initialMode);
   const [period, setPeriod] = useState<Period>(() => monthPeriod(0));
   const [custom, setCustom] = useState(false);
-  const [attachSig, setAttachSig] = useState(true);
+  const [attachSig, setAttachSig] = useState(false);
 
   const hq = stations.find((s) => s.id === currentUser?.headquartersStationId);
   const hqName = hq?.name ?? null;

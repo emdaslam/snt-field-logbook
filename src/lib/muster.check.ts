@@ -134,7 +134,7 @@ assert.equal(musterDayCode([log({ movementKind: "nh" })], stations, hq), "NH");
 assert.equal(musterDayCode([log({ movementKind: "cr", crFrom: "2026-07-04" })], stations, hq), "CR");
 assert.equal(
   musterDayCode([log({ movementKind: "leave", leaveKind: "LAP" })], stations, hq),
-  "PL"
+  "LAP"
 );
 assert.equal(
   musterDayCode([log({ movementKind: "leave", leaveKind: "CL" })], stations, hq),

@@ -91,7 +91,7 @@ export function musterDayCode(
         return "CR";
       case "leave": {
         const k = (primary.leaveKind ?? "").trim().toUpperCase();
-        return k === "LAP" ? "PL" : k || "LEAVE";
+        return k || "LEAVE";
       }
       default:
         return "";

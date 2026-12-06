@@ -1007,28 +1007,33 @@ export function buildPdf(
       if (b64 && w0 > 0 && h0 > 0) {
         const boxW = 132;
         const boxH = 46;
-        const s = Math.min(boxW / w0, boxH / h0);
-        const dw = w0 * s;
-        const dh = h0 * s;
+        let s = Math.min(boxW / w0, boxH / h0);
         const anchor = el.getAttribute("data-anchor") || "center";
         let centerX = pageW / 2;
+        let maxRight = pageW - margin;
         if (anchor.startsWith("col:")) {
           const seg = lastColsSegs?.[Number(anchor.slice(4))];
           if (seg) centerX = seg.x + seg.w / 2;
         } else if (anchor === "right") {
-          // Centre over the right-hand designation line drawn just below. The
-          // label text and pad mirror that paragraph, so measuring it here
-          // (bold, default size) puts the signature exactly over the label.
+          // Centre over the right-hand designation line drawn just below.
+          // Cap width around the label so a wide signature image doesn't get
+          // pushed left of the designation's midpoint when pad === 0.
           const label = el.getAttribute("data-anchor-text") || "";
           const pad = Number(el.getAttribute("data-anchor-pad")) || 0;
           if (label) {
             doc.setFont("helvetica", "bold").setFontSize(9 * headFs);
-            centerX = pageW - margin - pad - doc.getTextWidth(label) / 2;
+            const labelW = doc.getTextWidth(label);
+            centerX = pageW - margin - pad - labelW / 2;
+            const maxCenteredW = Math.max(labelW + 2 * pad + 16, 68);
+            s = Math.min(s, maxCenteredW / w0);
+            maxRight = Math.min(pageW - 8, pageW - margin + 12);
           } else {
             centerX = pageW - margin - pad - boxW / 2;
           }
         }
-        centerX = Math.max(margin + dw / 2, Math.min(pageW - margin - dw / 2, centerX));
+        const dw = w0 * s;
+        const dh = h0 * s;
+        centerX = Math.max(margin + dw / 2, Math.min(maxRight - dw / 2, centerX));
         const spaceTop = Number(el.getAttribute("data-space-top")) || 0;
         // "right" keeps the designation line under the signature; reserve a
         // little more so the pair never splits across a page boundary.

@@ -8,7 +8,8 @@ import { api, toISODate, fmtDate, pcdoEntriesOf, footplateTrainHops, footplateTr
 import {
   DEPARTMENTS,
   PRIORITIES,
-  LEAVE_KINDS,
+  LEAVE_KINDS_PRIMARY,
+  LEAVE_KINDS_OTHER,
   MOVEMENT_TYPES,
   MOVEMENT_LABEL,
   DEPARTMENT_COLORS,
@@ -2201,13 +2202,29 @@ export function DailyLogForm({
         {movementKind === "leave" && (
           <div className="mt-2 rounded-lg border border-violet-200 bg-violet-50 p-2.5">
             <p className="mb-1.5 text-xs font-medium text-violet-800">Leave type</p>
-            <div className="flex gap-2">
-              {LEAVE_KINDS.map((k) => (
+            <div className="grid grid-cols-3 gap-2">
+              {LEAVE_KINDS_PRIMARY.map((k) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setLeave(k)}
-                  className={`flex-1 rounded-lg border px-3 py-1.5 text-sm font-medium ${
+                  className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${
+                    leaveKind === k
+                      ? "border-violet-600 bg-surface text-violet-800"
+                      : "border-violet-200 text-violet-600"
+                  }`}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {LEAVE_KINDS_OTHER.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setLeave(k)}
+                  className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                     leaveKind === k
                       ? "border-violet-600 bg-surface text-violet-800"
                       : "border-violet-200 text-violet-600"
@@ -2218,7 +2235,7 @@ export function DailyLogForm({
               ))}
             </div>
             {!leaveKind && (
-              <p className="mt-1.5 text-xs text-amber-600">Select CL, LAP or SICK.</p>
+              <p className="mt-1.5 text-xs text-amber-600">Select a leave type.</p>
             )}
           </div>
         )}

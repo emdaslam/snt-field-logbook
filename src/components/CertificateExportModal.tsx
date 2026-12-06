@@ -42,9 +42,8 @@ export function CertificateExportModal({ open, onClose }: { open: boolean; onClo
   const [custom, setCustom] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [extra, setExtra] = useState<CertExtra>(() => loadCertExtra());
-  // Attach the profile signature image to the PDF (yes by default; the
-  // report can be generated without it).
-  const [attachSig, setAttachSig] = useState(true);
+  // Attach the profile signature image to the PDF (off by default).
+  const [attachSig, setAttachSig] = useState(false);
   // Foot plate sheets start all-selected; unchecked sheet keys land here.
   const [deselected, setDeselected] = useState<Set<string>>(new Set());
   // Attached PCDO PDF (parsed): works feed the "Repairs done" column.

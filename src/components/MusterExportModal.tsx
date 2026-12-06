@@ -21,7 +21,7 @@ export function MusterExportModal({ open, onClose }: { open: boolean; onClose: (
   const { logs, stations, currentUser } = useData();
   const [monthIdx, setMonthIdx] = useState(0);
   const [includeStations, setIncludeStations] = useState(false);
-  const [attachSig, setAttachSig] = useState(true);
+  const [attachSig, setAttachSig] = useState(false);
 
   const months = recentMonths(12);
   const period: Period = musterPeriodOf(months[monthIdx].from);

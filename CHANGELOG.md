@@ -3,6 +3,15 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.54 — 2026-12-06
+
+**Minor: all Indian Railways leave types, muster LAP code fix, centered signature, signature unchecked by default**
+
+- Added all Indian Railways leave types to the daily log form (`src/lib/types.ts`, `src/components/Forms.tsx`), keeping the most-used (`CL`, `LAP`, `SICK`) on the top row and `LHAP`, `COMM`, `SCL`, `RH`, `LND`, `EOL`, `ML`, `PL`, `CCL`, `SL`, `IOD`, `COMP`, `SPCL` below.
+- Fixed muster attendance code (`src/lib/muster.ts`): `LAP` now prints as `LAP` instead of `PL`.
+- Centered right-anchored PDF signatures (`src/lib/pdf.ts`) directly over the midpoint of the designation label (so wide signature images no longer shift left on IC certificate / foot plate sheets).
+- Defaulted **Attach profile signature image** to unticked (`false`) in `CertificateExportModal`, `DiaryExportModal`, and `MusterExportModal`.
+
 ## 1.7.8.53 — 2026-12-04
 
 **Minor: Word (.docx) export preserves line breaks & signal visibility grid; SSE/JE designations aligned on one row**
