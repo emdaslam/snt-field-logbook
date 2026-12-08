@@ -7,6 +7,7 @@ import {
   useState,
   useCallback,
   useMemo,
+  useRef,
   type ReactNode,
 } from "react";
 import { api, toISODate } from "@/lib/api";
@@ -520,16 +521,31 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /**
-   * After a save: backup-only (upload dirty days, never pull). Silent and
-   * best-effort. Two-way restore is the Sync button / sign-in.
+   * After a save: debounced push-only delta backup (never pulls during entry).
+   * Rapid consecutive edits batch into a single small delta upload.
    */
+  const autoSyncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoSync = useCallback(async () => {
     setDirty(true);
     if (!autoDriveSync) return;
     if (!isNative()) return;
     if (!driveStatus().email) return;
-    await doBackup();
+    if (autoSyncTimer.current) clearTimeout(autoSyncTimer.current);
+    autoSyncTimer.current = setTimeout(() => {
+      autoSyncTimer.current = null;
+      void doBackup();
+    }, 1500);
   }, [autoDriveSync, doBackup]);
+
+  const lastResumeSyncAt = useRef(0);
+  const syncOnOpenOrResume = useCallback(() => {
+    if (!autoDriveSync) return;
+    if (!isNative() || !driveStatus().email) return;
+    const now = Date.now();
+    if (now - lastResumeSyncAt.current < 30_000) return;
+    lastResumeSyncAt.current = now;
+    void doDriveSync(false);
+  }, [autoDriveSync, doDriveSync]);
 
   useEffect(() => {
     (async () => {
@@ -539,18 +555,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
         /* first run may race; refresh anyway */
       }
       await refresh();
-      try {
-        const day = toISODate(new Date());
-        if (localStorage.getItem("snt.drive.lastAutoSyncDay") === day) return;
-        if (!autoDriveSync) return;
-        if (!isNative() || !driveStatus().email) return;
-        await doBackup();
-        localStorage.setItem("snt.drive.lastAutoSyncDay", day);
-      } catch {
-        /* auto-sync is best-effort — silent */
-      }
+      syncOnOpenOrResume();
     })();
-  }, [refresh, autoDriveSync, doBackup]);
+  }, [refresh, syncOnOpenOrResume]);
 
   // Offline app: nothing to poll. We only re-read local storage when the app
   // regains focus, in case another tab/window changed something.
@@ -572,14 +579,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
     start();
 
-    const onFocus = () => refresh();
+    const onFocus = () => {
+      refresh();
+      syncOnOpenOrResume();
+    };
     const onOnline = () => {
       setOnline(true);
       refresh();
+      syncOnOpenOrResume();
     };
     const onOffline = () => setOnline(false);
     const onVisibility = () => {
-      if (!document.hidden) refresh();
+      if (!document.hidden) {
+        refresh();
+        syncOnOpenOrResume();
+      }
     };
 
     window.addEventListener("focus", onFocus);
@@ -598,7 +612,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [refresh]);
+  }, [refresh, syncOnOpenOrResume]);
 
   // Notification logic: planned works & deficiencies within the configurable
   // reminder window (default 3 days prior), plus overdue items.

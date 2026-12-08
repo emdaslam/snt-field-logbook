@@ -3,6 +3,14 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.56 — 2026-12-08
+
+**Minor: per-device Drive delta sync with record-level merge & tombstones**
+
+- Added globally unique `syncId`, `updatedAt`, and deletion tombstones (`snt.syncTombstones`) in [localdb.ts](src/lib/localdb.ts) and [driveDelta.ts](src/lib/driveDelta.ts) so entries from multiple devices merge record-by-record (last-writer-wins) instead of overwriting each other.
+- Switched Google Drive backup/sync ([drive.ts](src/lib/drive.ts)) to per-device delta files (`snt-delta-<deviceId>-*.json`): saves upload only changed/added/deleted records, and two-way sync pulls only unseen delta files from other devices.
+- Updated [DataProvider.tsx](src/components/DataProvider.tsx) for the balanced schedule: debounced push-only backup on save (1.5s), and automatic two-way delta sync on app open, resume, and online reconnect (throttled to 30s).
+
 ## 1.7.8.55 — 2026-12-06
 
 **Minor: per-station, per-direction signals in the foot plate visibility table**

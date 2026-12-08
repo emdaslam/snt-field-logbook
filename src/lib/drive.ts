@@ -29,6 +29,13 @@ import {
   DIRTY_DAY_ASK_THRESHOLD,
   type BackupFingerprint,
 } from "./drivebackup";
+import {
+  deltaFileName,
+  isDeltaFile,
+  newSyncId,
+  type DeltaFile,
+  type DeltaOp,
+} from "./driveDelta";
 
 /**
  * Google Drive sync. Works only inside the Android app (native Google
@@ -71,6 +78,61 @@ const VERSION_KEY = "snt.drive.version";
 const EMAIL_KEY = "snt.drive.email";
 const LAST_SYNC_KEY = "snt.drive.lastSync";
 const TOTAL_KEY = "snt.drive.totalOnDrive";
+const DEVICE_ID_KEY = "snt.drive.deviceId";
+const APPLIED_DELTAS_KEY = "snt.drive.appliedDeltas";
+
+function getDeviceId(): string {
+  try {
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) {
+      id = newSyncId().replace(/[^a-zA-Z0-9]/g, "").slice(0, 12);
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return "device";
+  }
+}
+
+function getAppliedDeltas(email?: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(APPLIED_DELTAS_KEY);
+    if (!raw) return new Set();
+    const map = JSON.parse(raw) as Record<string, string[]>;
+    const key = email ?? getStoredEmail() ?? "_";
+    return new Set(Array.isArray(map[key]) ? map[key] : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markDeltasApplied(names: string[], email?: string) {
+  if (names.length === 0) return;
+  try {
+    const raw = localStorage.getItem(APPLIED_DELTAS_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+    const key = email ?? getStoredEmail() ?? "_";
+    const set = new Set(Array.isArray(map[key]) ? map[key] : []);
+    for (const n of names) set.add(n);
+    map[key] = [...set];
+    localStorage.setItem(APPLIED_DELTAS_KEY, JSON.stringify(map));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function clearAppliedDeltas(email?: string) {
+  try {
+    const raw = localStorage.getItem(APPLIED_DELTAS_KEY);
+    if (!raw) return;
+    const map = JSON.parse(raw) as Record<string, string[]>;
+    const key = email ?? getStoredEmail() ?? "_";
+    delete map[key];
+    localStorage.setItem(APPLIED_DELTAS_KEY, JSON.stringify(map));
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 export type DriveAuth = { accessToken: string; email: string; displayName: string };
 
@@ -628,7 +690,11 @@ export async function pushToDrive(
 
     setVersion(exportedAt, auth.email);
     markShardedSeeded();
-    if (ldb.mutationCount() === mutAtExport) clearDirty();
+    if (ldb.mutationCount() === mutAtExport) {
+      clearDirty();
+      const pending = await ldb.readPendingSyncOps();
+      await ldb.clearUploadedSyncOps(pending);
+    }
     const onDrive = applyListedSizes(files, sizeUpdates, sizeDeletes);
     storeTotalOnDrive(onDrive.bytes, onDrive.files);
     const dayLabel = groups.size === 1 ? "1 day" : `${groups.size} days`;
@@ -657,6 +723,18 @@ export async function replaceDriveBackup(
   interactive = true,
   onProgress?: DriveProgressFn
 ): Promise<DriveResult> {
+  if (!isNative()) return { ok: false, message: "Drive sync works only in the Android app." };
+  try {
+    const auth = await currentAuth(interactive);
+    if (!auth) return { ok: false, message: "Not signed in to Google Drive." };
+    const files = await listAppDataFiles(interactive);
+    for (const f of files) {
+      if (isDeltaFile(f.name)) await deleteFile(f.id, interactive);
+    }
+    clearAppliedDeltas(auth.email);
+  } catch {
+    /* best-effort cleanup of old deltas before full overwrite */
+  }
   markAllDirty();
   return pushToDrive(interactive, onProgress);
 }
@@ -764,7 +842,7 @@ async function importLegacy(
   return { ok: true, imported: true, message };
 }
 
-/** Pull the Drive backup and restore it if it is newer than the last sync. */
+/** Pull the Drive backup (base + any delta files) and restore/merge it. */
 export async function pullFromDrive(interactive = true, onProgress?: DriveProgressFn): Promise<DriveResult> {
   if (!isNative()) return { ok: false, message: "Drive sync works only in the Android app." };
   try {
@@ -773,11 +851,29 @@ export async function pullFromDrive(interactive = true, onProgress?: DriveProgre
     const files = await listAppDataFiles(interactive);
     const byName = new Map(files.map((f) => [f.name, f.id]));
 
+    let baseRes: DriveResult | null = null;
     const indexId = byName.get(INDEX_NAME);
-    if (indexId) return pullSharded(interactive, byName, onProgress, auth.email);
+    if (indexId) {
+      baseRes = await pullSharded(interactive, byName, onProgress, auth.email);
+    } else {
+      const legacyId = byName.get(LEGACY_NAME);
+      if (legacyId) baseRes = await importLegacy(legacyId, interactive, auth.email);
+    }
 
-    const legacyId = byName.get(LEGACY_NAME);
-    if (legacyId) return importLegacy(legacyId, interactive, auth.email);
+    const deltaRes = await pullUnseenDeltas(files, auth, interactive, onProgress, true);
+    if (baseRes) {
+      if (deltaRes.pulledCount > 0) {
+        const message = `Restored from Drive (+${deltaRes.pulledCount} delta updates).`;
+        recordSync({ ok: true, message });
+        return { ok: true, imported: true, message };
+      }
+      return baseRes;
+    }
+    if (deltaRes.pulledCount > 0) {
+      const message = `Restored ${deltaRes.pulledCount} delta update(s) from Drive.`;
+      recordSync({ ok: true, message });
+      return { ok: true, imported: deltaRes.imported, message };
+    }
 
     const message = "No backup found on Drive — sync once first.";
     recordSync({ ok: false, message });
@@ -789,11 +885,76 @@ export async function pullFromDrive(interactive = true, onProgress?: DriveProgre
   }
 }
 
+async function uploadDelta(
+  ops: DeltaOp[],
+  files: DriveFile[],
+  auth: DriveAuth,
+  interactive: boolean,
+  onProgress?: DriveProgressFn
+): Promise<{ name: string; bytes: number }> {
+  const now = new Date().toISOString();
+  const deviceId = getDeviceId();
+  const name = deltaFileName(deviceId);
+  const body = JSON.stringify({
+    version: 3,
+    deviceId,
+    createdAt: now,
+    ops,
+  } satisfies DeltaFile);
+  onProgress?.({ done: 0, total: 1, phase: "backup" });
+  await uploadFile(null, name, body, interactive);
+  onProgress?.({ done: 1, total: 1, phase: "backup" });
+  markDeltasApplied([name], auth.email);
+  await ldb.clearUploadedSyncOps(ops);
+  clearDirty();
+  setVersion(now, auth.email);
+  const onDrive = applyListedSizes(files, [{ name, bytes: body.length }]);
+  storeTotalOnDrive(onDrive.bytes, onDrive.files);
+  return { name, bytes: body.length };
+}
+
+async function pullUnseenDeltas(
+  files: DriveFile[],
+  auth: DriveAuth,
+  interactive: boolean,
+  onProgress?: DriveProgressFn,
+  allDeltas = false
+): Promise<{ imported: boolean; pulledCount: number; bytes: number }> {
+  const applied = allDeltas ? new Set<string>() : getAppliedDeltas(auth.email);
+  const unseen = files
+    .filter((f) => isDeltaFile(f.name) && !applied.has(f.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (unseen.length === 0) return { imported: false, pulledCount: 0, bytes: 0 };
+
+  const allOps: DeltaOp[] = [];
+  const newlyApplied: string[] = [];
+  let bytes = 0;
+  let done = 0;
+  for (const f of unseen) {
+    onProgress?.({ done, total: unseen.length, phase: "restore" });
+    const raw = await downloadFile(f.id, interactive);
+    bytes += raw.length;
+    try {
+      const parsed = JSON.parse(raw) as Partial<DeltaFile>;
+      if (Array.isArray(parsed.ops)) {
+        allOps.push(...parsed.ops);
+      }
+    } catch {
+      /* ignore malformed delta file */
+    }
+    newlyApplied.push(f.name);
+    done++;
+    onProgress?.({ done, total: unseen.length, phase: "restore" });
+  }
+
+  const imported = await ldb.applyRemoteDeltaOps(allOps);
+  markDeltasApplied(newlyApplied, auth.email);
+  return { imported, pulledCount: unseen.length, bytes };
+}
+
 /**
- * Backup-only. Uploads dirty days (and dirty non-log tables) and never pulls
- * Drive over the device. Used after a save and on the first app-open of the
- * day. If more than three dirty days actually differ from Drive, stops and
- * asks which side to keep; one to three changed days just back up.
+ * Backup-only (used after a save). Uploads only local pending changes as a
+ * small per-device delta file and never downloads from Drive.
  */
 export async function backupToDrive(
   interactive = false,
@@ -804,10 +965,25 @@ export async function backupToDrive(
     const auth = await currentAuth(interactive);
     if (!auth) return { ok: false, message: "Not signed in to Google Drive." };
     const files = await listAppDataFiles(interactive);
-    const byName = new Map(files.map((f) => [f.name, f.id]));
-    const asked = await askDirtyDayConflict(auth, byName, interactive);
-    if (asked) return asked;
-    return pushToDrive(interactive, onProgress, true);
+    const hasRemote = files.some(
+      (f) => f.name === INDEX_NAME || f.name === LEGACY_NAME || isDeltaFile(f.name)
+    );
+    if (!hasRemote) {
+      return pushToDrive(interactive, onProgress, true);
+    }
+    const pendingOps = await ldb.readPendingSyncOps();
+    if (pendingOps.length === 0) {
+      const onDrive = applyListedSizes(files);
+      storeTotalOnDrive(onDrive.bytes, onDrive.files);
+      const message = "Already up to date.";
+      recordSync({ ok: true, message, totalBytes: onDrive.bytes, files: onDrive.files });
+      return { ok: true, message };
+    }
+    const { bytes } = await uploadDelta(pendingOps, files, auth, interactive, onProgress);
+    const label = pendingOps.length === 1 ? "1 change" : `${pendingOps.length} changes`;
+    const message = `Backed up ${label} to Drive (${formatBytes(bytes)}).`;
+    recordSync({ ok: true, message, bytes });
+    return { ok: true, message };
   } catch (e) {
     const message = errorMessage(e);
     recordSync({ ok: false, message });
@@ -816,13 +992,10 @@ export async function backupToDrive(
 }
 
 /**
- * Two-way sync (Sync button, or just after sign-in). Last-write-wins using
- * the backup's exportedAt stamp, except local dirty flags always win over a
- * remote stamp — a log just entered is never replaced by Drive. First contact
- * with an account is still compared and may ask which side to keep.
- *
- * Before pushing, more than three dirty days that differ from Drive also
- * stop and ask; fewer changed days just back up.
+ * Two-way delta sync (App open/resume, Sync button, or sign-in).
+ * Downloads only unseen delta files from other devices and merges them
+ * record-by-record (last-write-wins via updatedAt + tombstones), then uploads
+ * only this device's pending changes as a single small delta file.
  */
 export async function syncWithDrive(interactive = true, onProgress?: DriveProgressFn): Promise<DriveResult> {
   if (!isNative()) return { ok: false, message: "Drive sync works only in the Android app." };
@@ -831,42 +1004,63 @@ export async function syncWithDrive(interactive = true, onProgress?: DriveProgre
     if (!auth) return { ok: false, message: "Not signed in to Google Drive." };
     const files = await listAppDataFiles(interactive);
     const byName = new Map(files.map((f) => [f.name, f.id]));
-
+    const hasDeltas = files.some((f) => isDeltaFile(f.name));
     const indexId = byName.get(INDEX_NAME);
-    if (indexId) {
-      const index = JSON.parse(await downloadFile(indexId, interactive)) as { exportedAt?: string };
-      const remote = typeof index.exportedAt === "string" ? index.exportedAt : null;
-      const local = getVersion(auth.email);
-
-      if (local === null && (await hasAnyLocalData())) {
-        const remoteFp = await fingerprintSharded(byName, interactive);
-        const guarded = await guardFirstContact(auth, remoteFp, interactive, onProgress);
-        if (guarded) return guarded;
-      }
-
-      const asked = await askDirtyDayConflict(auth, byName, interactive);
-      if (asked) return asked;
-
-      if (shouldPullRemote(remote, local, hasLocalChanges())) {
-        return pullSharded(interactive, byName, onProgress, auth.email);
-      }
-      return pushToDrive(interactive, onProgress);
-    }
-
     const legacyId = byName.get(LEGACY_NAME);
-    if (legacyId) {
-      const local = getVersion(auth.email);
-      if (local === null && (await hasAnyLocalData())) {
-        const remoteFp = await fingerprintLegacy(legacyId, interactive);
-        const guarded = await guardFirstContact(auth, remoteFp, interactive, onProgress);
-        if (guarded) return guarded;
-      }
-      if (hasLocalChanges()) return pushToDrive(interactive, onProgress);
-      await importLegacy(legacyId, interactive, auth.email);
-      return pushToDrive(interactive, onProgress);
+
+    // No backup on Drive yet → seed initial sharded base once.
+    if (!indexId && !legacyId && !hasDeltas) {
+      return pushToDrive(interactive, onProgress, true);
     }
 
-    return pushToDrive(interactive, onProgress);
+    const localVersion = getVersion(auth.email);
+    let baseImported = false;
+
+    // First contact with this account (fresh install / cleared data / account switch).
+    if (localVersion === null) {
+      if (await hasAnyLocalData()) {
+        const remoteFp = indexId
+          ? await fingerprintSharded(byName, interactive)
+          : legacyId
+            ? await fingerprintLegacy(legacyId, interactive)
+            : null;
+        if (remoteFp) {
+          const guarded = await guardFirstContact(auth, remoteFp, interactive, onProgress);
+          if (guarded) return guarded;
+        }
+      }
+      if (indexId) {
+        const r = await pullSharded(interactive, byName, onProgress, auth.email);
+        if (!r.ok) return r;
+        baseImported = !!r.imported;
+      } else if (legacyId) {
+        const r = await importLegacy(legacyId, interactive, auth.email);
+        if (!r.ok) return r;
+        baseImported = !!r.imported;
+      }
+    }
+
+    // 1. Pull unseen delta files from other devices and merge per record.
+    const pulled = await pullUnseenDeltas(files, auth, interactive, onProgress);
+
+    // 2. Push any local pending changes as a single small delta file.
+    const pendingOps = await ldb.readPendingSyncOps();
+    let pushedBytes = 0;
+    if (pendingOps.length > 0) {
+      const res = await uploadDelta(pendingOps, files, auth, interactive, onProgress);
+      pushedBytes = res.bytes;
+    }
+
+    const imported = baseImported || pulled.imported;
+    const now = new Date().toISOString();
+    setVersion(now, auth.email);
+
+    const parts: string[] = [];
+    if (pulled.pulledCount > 0) parts.push(`pulled ${pulled.pulledCount} update(s)`);
+    if (pendingOps.length > 0) parts.push(`pushed ${pendingOps.length} change(s) (${formatBytes(pushedBytes)})`);
+    const message = parts.length > 0 ? `Synced with Drive: ${parts.join(", ")}.` : "Already up to date.";
+    recordSync({ ok: true, message, bytes: pushedBytes });
+    return { ok: true, imported, message };
   } catch (e) {
     const message = errorMessage(e);
     recordSync({ ok: false, message });

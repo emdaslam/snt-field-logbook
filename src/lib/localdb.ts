@@ -8,6 +8,16 @@
  */
 
 import { collectAppSettings, applyAppSettings } from "./appSettings";
+import {
+  coalesceOps,
+  ensureRowSyncMeta,
+  mergeTableOps,
+  newSyncId,
+  uniqueNumericId,
+  type DeltaOp,
+  type RowRecord,
+  type Tombstone,
+} from "./driveDelta";
 
 export const TABLES = [
   "stations",
@@ -107,6 +117,9 @@ async function idbSet(key: string, value: unknown): Promise<void> {
 
 const cache = new Map<TableName, Row[]>();
 
+const PENDING_OPS_KEY = "snt.pendingSyncOps";
+const TOMBSTONES_KEY = "snt.syncTombstones";
+
 let mutations = 0;
 let lock: Promise<unknown> = Promise.resolve();
 
@@ -123,10 +136,90 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-async function putTable(table: TableName, rows: Row[]) {
+export async function readPendingSyncOps(): Promise<DeltaOp[]> {
+  return (await idbGet<DeltaOp[]>(PENDING_OPS_KEY)) ?? [];
+}
+
+export async function readTombstones(): Promise<Tombstone[]> {
+  return (await idbGet<Tombstone[]>(TOMBSTONES_KEY)) ?? [];
+}
+
+/** Remove uploaded ops while preserving any newer local edits made during upload. */
+export async function clearUploadedSyncOps(uploaded: DeltaOp[]): Promise<void> {
+  if (uploaded.length === 0) return;
+  return withLock(async () => {
+    const uploadedAt = new Map<string, string>();
+    for (const op of uploaded) {
+      const k = `${op.table}:${op.syncId}`;
+      const prev = uploadedAt.get(k);
+      if (!prev || op.updatedAt > prev) uploadedAt.set(k, op.updatedAt);
+    }
+    const cur = await readPendingSyncOps();
+    const remaining = cur.filter((op) => {
+      const u = uploadedAt.get(`${op.table}:${op.syncId}`);
+      return !u || op.updatedAt > u;
+    });
+    await idbSet(PENDING_OPS_KEY, remaining);
+  });
+}
+
+async function trackTableDiff(table: TableName, prevRows: Row[], nextRows: Row[]): Promise<void> {
+  const now = new Date().toISOString();
+  const prevMap = new Map<string, RowRecord & { syncId: string; updatedAt: string }>();
+  for (const r of prevRows) {
+    const m = ensureRowSyncMeta(table, r);
+    prevMap.set(m.syncId, m);
+  }
+  const nextMap = new Map<string, RowRecord & { syncId: string; updatedAt: string }>();
+  const newOps: DeltaOp[] = [];
+  for (const r of nextRows) {
+    const m = ensureRowSyncMeta(table, r, now);
+    nextMap.set(m.syncId, m);
+    const old = prevMap.get(m.syncId);
+    if (!old || old !== r) {
+      // Only emit if content actually differs when both existed
+      if (!old || JSON.stringify(old) !== JSON.stringify(m)) {
+        newOps.push({
+          table,
+          syncId: m.syncId,
+          op: "upsert",
+          updatedAt: m.updatedAt || now,
+          row: m,
+        });
+      }
+    }
+  }
+  const newTombstones: Tombstone[] = [];
+  for (const [syncId] of prevMap) {
+    if (!nextMap.has(syncId)) {
+      newOps.push({ table, syncId, op: "delete", updatedAt: now });
+      newTombstones.push({ table, syncId, deletedAt: now });
+    }
+  }
+  if (newOps.length > 0) {
+    const curOps = await readPendingSyncOps();
+    await idbSet(PENDING_OPS_KEY, coalesceOps([...curOps, ...newOps]));
+  }
+  if (newTombstones.length > 0) {
+    const curTombs = await readTombstones();
+    const tMap = new Map<string, Tombstone>();
+    for (const t of [...curTombs, ...newTombstones]) {
+      const k = `${t.table}:${t.syncId}`;
+      const prev = tMap.get(k);
+      if (!prev || t.deletedAt > prev.deletedAt) tMap.set(k, t);
+    }
+    await idbSet(TOMBSTONES_KEY, [...tMap.values()]);
+  }
+}
+
+async function putTable(table: TableName, rows: Row[], trackSync = true) {
+  const prev = trackSync ? await readTable(table) : null;
   mutations++;
   cache.set(table, rows);
   await idbSet(table, rows);
+  if (trackSync && prev) {
+    await trackTableDiff(table, prev, rows);
+  }
 }
 
 export async function readTable<T = Row>(table: TableName): Promise<T[]> {
@@ -150,10 +243,14 @@ function nextId(rows: Row[]) {
 export async function insert<T extends object>(table: TableName, values: T): Promise<T & Row> {
   return withLock(async () => {
     const rows = await readTable(table);
+    const v = values as Record<string, unknown>;
+    const now = new Date().toISOString();
     const row = {
-      ...(values as Record<string, unknown>),
-      id: nextId(rows),
-      createdAt: (values as Record<string, unknown>).createdAt ?? new Date().toISOString(),
+      ...v,
+      id: typeof v.id === "number" && v.id > 0 ? v.id : uniqueNumericId(),
+      syncId: typeof v.syncId === "string" && v.syncId ? v.syncId : newSyncId(),
+      createdAt: v.createdAt ?? now,
+      updatedAt: v.updatedAt ?? now,
     } as unknown as T & Row;
     await putTable(table, [...rows, row]);
     return row;
@@ -169,11 +266,47 @@ export async function update<T extends object>(
     const rows = await readTable(table);
     const i = rows.findIndex((r) => r.id === id);
     if (i < 0) return null;
-    const merged = { ...rows[i], ...(patch as Record<string, unknown>), id } as unknown as T & Row;
+    const base = ensureRowSyncMeta(table, rows[i]);
+    const merged = {
+      ...base,
+      ...(patch as Record<string, unknown>),
+      id,
+      syncId: base.syncId,
+      updatedAt: new Date().toISOString(),
+    } as unknown as T & Row;
     const next = [...rows];
     next[i] = merged;
     await putTable(table, next);
     return merged;
+  });
+}
+
+/** Merge remote delta ops into local tables using per-record last-writer-wins. */
+export async function applyRemoteDeltaOps(ops: DeltaOp[]): Promise<boolean> {
+  if (ops.length === 0) return false;
+  return withLock(async () => {
+    const byTable = new Map<TableName, DeltaOp[]>();
+    for (const op of ops) {
+      if (!TABLES.includes(op.table as TableName)) continue;
+      const t = op.table as TableName;
+      if (!byTable.has(t)) byTable.set(t, []);
+      byTable.get(t)!.push(op);
+    }
+    let tombstones = await readTombstones();
+    let anyChanged = false;
+    for (const [table, tableOps] of byTable) {
+      const localRows = await readTable(table);
+      const res = mergeTableOps(table, localRows, tombstones, tableOps);
+      tombstones = res.tombstones;
+      if (res.changed) {
+        await putTable(table, res.rows as Row[], false);
+        anyChanged = true;
+      }
+    }
+    if (anyChanged) {
+      await idbSet(TOMBSTONES_KEY, tombstones);
+    }
+    return anyChanged;
   });
 }
 
@@ -216,9 +349,9 @@ export async function importAll(
           const row = { ...(r as Record<string, unknown>) };
           const n = Number(row.id);
           row.id = Number.isFinite(n) && n > 0 ? n : ++auto;
-          return row as Row;
+          return ensureRowSyncMeta(t, row as Row, String(payload.exportedAt ?? "")) as Row;
         });
-        await putTable(t, clean);
+        await putTable(t, clean, false);
       }
     }
     if (payload.settings && typeof payload.settings === "object") {
