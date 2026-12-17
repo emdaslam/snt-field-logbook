@@ -3,6 +3,12 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.58 — 2026-12-18
+
+**Minor: fix Daily Log edit rows jumping/bouncing while typing or picking values**
+
+- Stopped `JourneyLegRow` (`src/components/Forms.tsx`) from recording `getBoundingClientRect().top` on every render; FLIP position snapshots are now taken only right before an actual leg reorder (Move Up/Down or drag) and consumed once, preventing soft-keyboard or viewport shifts from bouncing cards when editing Train No., From/To stations, or timings.
+
 ## 1.7.8.57 — 2026-12-17
 
 **Minor: up/down shift buttons in Daily Log edit rows**

@@ -569,21 +569,21 @@ function JourneyLegRow({
       leg.to !== hqName
   );
   const rowRef = useRef<HTMLDivElement>(null);
-  // FLIP: after every render, slide the card from where this leg object used
-  // to sit to where it sits now (the drag handle swaps positions live).
+  // FLIP: slide the card from a snapshotted pre-reorder position to its new slot.
+  // Snapshots are only recorded right before a reorder (Move Up/Down or drag) so
+  // typing or keyboard/viewport shifts never trigger a spurious bounce.
   useLayoutEffect(() => {
     const el = rowRef.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top;
+    if (!el || el.dataset.legDragging) return;
     const prevTop = legPrevTops.get(leg);
-    legPrevTops.set(leg, top);
     if (prevTop === undefined) return;
+    legPrevTops.delete(leg);
+    const top = el.getBoundingClientRect().top;
     const dy = prevTop - top;
     if (Math.abs(dy) < 1) return;
     el.style.transition = "none";
     el.style.transform = `translateY(${dy}px)`;
     requestAnimationFrame(() => {
-      // Mid drag-follow the raw pointer offset must stay untouched.
       if (el.dataset.legDragging) return;
       el.style.transition = "transform 240ms ease-out";
       el.style.transform = "";
@@ -1591,6 +1591,20 @@ export function DailyLogForm({
   const dragGrabRef = useRef(0);
   const dragBaseTopRef = useRef(0);
   const dragBaseOffsetRef = useRef(0);
+  const snapshotLegTops = () => {
+    const children = legsEditorRef.current?.children;
+    if (!children) return;
+    journeyLegs.forEach((legObj, idx) => {
+      const el = children[idx] as HTMLElement | undefined;
+      if (el && !el.dataset.legDragging) {
+        legPrevTops.set(legObj, el.getBoundingClientRect().top);
+      }
+    });
+  };
+  const reorderLegs = (from: number, to: number) => {
+    snapshotLegTops();
+    setJourneyLegs((prev) => moveLeg(prev, from, to));
+  };
   const startLegDrag = (i: number, e: React.PointerEvent) => {
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -1644,6 +1658,7 @@ export function DailyLogForm({
     next.dataset.legDragging = "1";
     next.style.transition = "none";
     next.style.transform = `translateY(${cardTop - slotTop(next)}px)`;
+    snapshotLegTops();
     setJourneyLegs((prev) => moveLeg(prev, from, target));
     dragLegIndexRef.current = target;
     setDragLegIndex(target);
@@ -2627,8 +2642,8 @@ export function DailyLogForm({
                       onChange={(updated) =>
                         setJourneyLegs((prev) => prev.map((l, idx) => (idx === i ? updated : l)))
                       }
-                      onMoveUp={() => setJourneyLegs((prev) => moveLeg(prev, i, i - 1))}
-                      onMoveDown={() => setJourneyLegs((prev) => moveLeg(prev, i, i + 1))}
+                      onMoveUp={() => reorderLegs(i, i - 1)}
+                      onMoveDown={() => reorderLegs(i, i + 1)}
                       canMoveUp={i > 0}
                       canMoveDown={i < journeyLegs.length - 1}
                       onRemove={() => setJourneyLegs((prev) => prev.filter((_, idx) => idx !== i))}
