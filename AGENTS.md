@@ -85,7 +85,8 @@ For **every** code change, the following release steps are mandatory:
   `origin` (mandatory).
 - Push only works via the repo-local credential helper
   (`credential.helper=!gh auth git-credential`); `gh` is logged in as
-  `emdaslam`.
+  `emdaslam`. On Windows, if `git fetch` / `git push` fails with
+  `schannel: SEC_E_UNTRUSTED_ROOT`, pass `-c http.sslBackend=openssl`.
 - Do NOT publish GitHub releases until the user confirms the change works.
 - After a change is committed and pushed, **ask** (with `question`) whether to
   prune the old APKs from `.apk-download/`. Pruning is allowed only for
@@ -115,9 +116,12 @@ For **every** code change, the following release steps are mandatory:
   APK `1.7.6.xp`; historical files and releases keep their `p` suffix.)
 - Keep `CHANGELOG.md` (timeline) and `.apk-download/index.html` in sync with
   the latest version.
-- Build prerequisites: Node 20+, JDK 21 (`JAVA_HOME=/opt/jdk21`), Android SDK 36
-  with build-tools 36.0.0, package `in.railway.snt.logbook`. Full details in
-  `ANDROID_APK_GUIDE.md`.
+- Build prerequisites: Node 20+, JDK 21 (`JAVA_HOME=/opt/jdk21` on Linux, or
+  `C:\Program Files\Eclipse Adoptium\jdk-21...` on Windows), Android SDK 36
+  with build-tools 36.0.0 (`ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk` on
+  Windows), package `in.railway.snt.logbook`. On Windows PowerShell, run the
+  4 build steps directly instead of `npm run apk:build` (which invokes a `.sh`
+  script). Full details in `ANDROID_APK_GUIDE.md`.
 - **Signing key**: debug builds must be signed with the repo debug keystore
   (SHA-1 `7B:C9:5F:C1:7F:0F:E4:93:52:1B:48:09:54:46:13:48:4E:73:B7:81`, alias
   `androiddebugkey`, passwords `android`). The working copy lives at

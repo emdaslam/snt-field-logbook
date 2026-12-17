@@ -18,10 +18,13 @@ request.
 ## 1. Prerequisites
 
 - **Node.js** (>= 20) and npm
-- **JDK 21** (the project needs JDK 21; system JDK 17 is NOT enough — see the
-  toolchain error below)
+- **JDK 21** (the project needs JDK 21; system Java 8/17 is NOT enough — see the
+  toolchain error below). On Windows: `winget install EclipseAdoptium.Temurin.21.JDK`
 - **Android SDK 36** with **build-tools 36.0.0** and platform 36
-  (Android Studio Ladybug+ installs this, or set `ANDROID_HOME` yourself)
+  (Android Studio Ladybug+ installs this, or set `ANDROID_HOME` yourself —
+  on Windows, typically `%LOCALAPPDATA%\Android\Sdk`)
+- **GitHub CLI (`gh`)** (optional, needed only for publishing GitHub releases;
+  on Windows: `winget install GitHub.cli`)
 - Java is the only extra requirement beyond `npm install`
 
 ---
@@ -60,6 +63,31 @@ Java toolchain, you are on the wrong JDK — switch to 21.
 > Always run `npx cap sync android` from the **project root** (the folder that
 > contains `capacitor.config.json`). Running it inside `android/` fails with
 > "android platform has not been added yet".
+
+### Windows (PowerShell)
+
+`npm run apk:build` runs a `.sh` script (`scripts/build-variants.sh`), which
+fails under Windows `cmd.exe` unless invoked from Git Bash. In PowerShell, run
+the same steps directly:
+
+```powershell
+$jdk = (Get-ChildItem 'C:\Program Files\Eclipse Adoptium' -Directory | Select-Object -First 1).FullName
+$env:JAVA_HOME = $jdk
+$env:PATH = "$jdk\bin;$env:PATH"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+
+$env:MOBILE_EXPORT = '1'
+$env:NEXT_PUBLIC_TIMINGS_MODE = 'auto'
+npm run build
+npx cap sync android
+
+cd android
+$env:APP_VERSION_NAME = '1.7.8.57'   # match APP_VERSION_BASE in src/lib/types.ts
+.\gradlew.bat assembleDebug
+cd ..
+
+Copy-Item android\app\build\outputs\apk\debug\app-debug.apk .apk-download\SnTFieldlogbook-v1.7.8.57.apk -Force
+```
 
 ---
 
@@ -344,8 +372,18 @@ from `src/lib/drive.ts`.
 Let Android Studio install the SDK components it prompts for, then
 *File ▸ Sync Project with Gradle Files*.
 
-**assembleDebug fails with a Java toolchain error**
-You're on JDK 17; the build needs JDK 21. Set `JAVA_HOME` to a JDK 21.
+**assembleDebug fails with a Java toolchain / JVM version error**
+You're on Java 8 or JDK 17; the build needs JDK 21. Set `JAVA_HOME` (and prepend
+`%JAVA_HOME%\bin` to `PATH`) to a JDK 21 installation.
+
+**`SDK location not found` during Gradle build**
+Set `ANDROID_HOME` (on Windows, usually `%LOCALAPPDATA%\Android\Sdk`) or define
+`sdk.dir` in `android/local.properties`.
+
+**Google Play Protect shows "App scan recommended" on install**
+Play Protect prompts once for any newly built sideloaded APK hash it hasn't
+seen before. Tap **Scan app** once on the first install so Google clears that
+build hash, or tap **Install without scanning**.
 
 **`cap sync` says "android platform has not been added yet"**
 Run it from the project root, not from `android/`.
