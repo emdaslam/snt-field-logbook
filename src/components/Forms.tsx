@@ -532,6 +532,10 @@ function JourneyLegRow({
   stationsList,
   hqName,
   onChange,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp,
+  canMoveDown,
   onRemove,
   canRemove,
   onHandleDown,
@@ -544,6 +548,10 @@ function JourneyLegRow({
   stationsList: Array<{ id?: number; name: string; code: string }>;
   hqName: string;
   onChange: (l: JourneyLeg) => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
   onRemove: () => void;
   canRemove: boolean;
   onHandleDown: (e: React.PointerEvent) => void;
@@ -614,15 +622,57 @@ function JourneyLegRow({
           </span>
           Leg {index + 1}
         </span>
-        {canRemove && (
-          <button
-            type="button"
-            onClick={onRemove}
-            className="text-xs text-red-500 hover:text-red-700"
-          >
-            Remove
-          </button>
-        )}
+        <div className="flex items-center gap-1.5">
+          {(canMoveUp || canMoveDown) && (
+            <>
+              <button
+                type="button"
+                onClick={onMoveUp}
+                disabled={!canMoveUp}
+                aria-label={`Move leg ${index + 1} up`}
+                title="Move up"
+                className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50 active:scale-95 disabled:pointer-events-none disabled:opacity-30"
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M4 10l4-4 4 4"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={onMoveDown}
+                disabled={!canMoveDown}
+                aria-label={`Move leg ${index + 1} down`}
+                title="Move down"
+                className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50 active:scale-95 disabled:pointer-events-none disabled:opacity-30"
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M4 6l4 4 4-4"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </>
+          )}
+          {canRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              className="ml-1 text-xs text-red-500 hover:text-red-700"
+            >
+              Remove
+            </button>
+          )}
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="block">
@@ -2577,6 +2627,10 @@ export function DailyLogForm({
                       onChange={(updated) =>
                         setJourneyLegs((prev) => prev.map((l, idx) => (idx === i ? updated : l)))
                       }
+                      onMoveUp={() => setJourneyLegs((prev) => moveLeg(prev, i, i - 1))}
+                      onMoveDown={() => setJourneyLegs((prev) => moveLeg(prev, i, i + 1))}
+                      canMoveUp={i > 0}
+                      canMoveDown={i < journeyLegs.length - 1}
                       onRemove={() => setJourneyLegs((prev) => prev.filter((_, idx) => idx !== i))}
                       canRemove={journeyLegs.length > 1}
                       onHandleDown={(e) => startLegDrag(i, e)}

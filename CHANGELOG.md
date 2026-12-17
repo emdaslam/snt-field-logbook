@@ -3,6 +3,12 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.57 — 2026-12-17
+
+**Minor: up/down shift buttons in Daily Log edit rows**
+
+- Added Move Up and Move Down buttons to each leg header in the Daily Log "Diary / TA export rows" editor (`JourneyLegRow` in `src/components/Forms.tsx`), alongside the existing drag handle and Remove button, so existing rows can be shifted up or down with a single tap.
+
 ## 1.7.8.56 — 2026-12-08
 
 **Minor: per-device Drive delta sync with record-level merge & tombstones**
