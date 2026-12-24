@@ -473,7 +473,7 @@ export function AppShell() {
             {notifOpen && (
               <div
                 ref={notifPanelRef}
-                className="fixed inset-x-3 top-14 z-30 mx-auto flex max-h-[min(70dvh,28rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-surface/95 text-slate-800 shadow-2xl shadow-slate-900/20 backdrop-blur landscape:inset-x-auto landscape:right-3 landscape:mx-0 landscape:w-[min(28rem,calc(100vw-1.5rem))]"
+                className="popover-enter fixed inset-x-3 top-14 z-30 mx-auto flex max-h-[min(70dvh,28rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-surface/95 text-slate-800 shadow-2xl shadow-slate-900/20 backdrop-blur landscape:inset-x-auto landscape:right-3 landscape:mx-0 landscape:w-[min(28rem,calc(100vw-1.5rem))]"
               >
                 <div className="flex flex-shrink-0 items-center justify-between px-3 pb-1.5 pt-2.5">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-blue-900">Alerts</p>
@@ -551,46 +551,46 @@ export function AppShell() {
               </svg>
             </button>
             {exportMenu && (
-              <div className="absolute right-0 top-full mt-2 w-[min(240px,calc(100vw-88px))] rounded-2xl border border-slate-200/70 bg-surface/95 p-1.5 text-slate-800 shadow-2xl shadow-slate-900/20 backdrop-blur">
+              <div className="popover-enter absolute right-0 top-full mt-2 w-[min(240px,calc(100vw-88px))] rounded-2xl border border-slate-200/70 bg-surface/95 p-1.5 text-slate-800 shadow-2xl shadow-slate-900/20 backdrop-blur">
                 <button
                   onClick={() => { setTomorrowOpen(true); setExportMenu(false); }}
-                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-blue-50"
+                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm transition active:scale-[0.98] hover:bg-blue-50"
                 >
                   📄 Export Tomorrow&apos;s Work
                 </button>
                 <button
                   onClick={() => { setMonthlyOpen(true); setExportMenu(false); }}
-                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-blue-50"
+                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm transition active:scale-[0.98] hover:bg-blue-50"
                 >
                   🗓️ Export Monthly List
                 </button>
                 <button
                   onClick={() => { setPcdoOpen(true); setExportMenu(false); }}
-                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-blue-50"
+                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm transition active:scale-[0.98] hover:bg-blue-50"
                 >
                   ⭐ Export PCDO (Special Works)
                 </button>
                 <button
                   onClick={() => { setDiaryOpen(true); setExportMenu(false); }}
-                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-blue-50"
+                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm transition active:scale-[0.98] hover:bg-blue-50"
                 >
                   📔 Export Diary
                 </button>
                 <button
                   onClick={() => { setTaOpen(true); setExportMenu(false); }}
-                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-blue-50"
+                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm transition active:scale-[0.98] hover:bg-blue-50"
                 >
                   💰 Export TA Journal
                 </button>
                 <button
                   onClick={() => { setMusterOpen(true); setExportMenu(false); }}
-                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-blue-50"
+                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm transition active:scale-[0.98] hover:bg-blue-50"
                 >
                   📋 Export Muster
                 </button>
                 <button
                   onClick={() => { setInspOpen(true); setExportMenu(false); }}
-                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-blue-50"
+                  className="block w-full rounded-lg px-3 py-2.5 text-left text-sm transition active:scale-[0.98] hover:bg-blue-50"
                 >
                   🔁 Export Inspections
                 </button>
@@ -733,7 +733,7 @@ export function AppShell() {
           </div>
         )}
         {view !== "home" && (
-          <div className="min-h-0 flex-1 overflow-y-auto landscape:flex landscape:flex-col landscape:overflow-hidden">
+          <div key={view} className="view-enter min-h-0 flex-1 overflow-y-auto landscape:flex landscape:flex-col landscape:overflow-hidden">
             {view === "tasks" && (
               <TaskManager tab={taskTab} setTab={setTaskTab} highlightId={highlightId} clearHighlight={() => setHighlightId(null)} />
             )}
@@ -766,11 +766,19 @@ export function AppShell() {
         {/* FAB (home & tasks) */}
         {(view === "home" || view === "tasks") && (
           <button
-            onClick={() => setFabOpen(true)}
-            className={`fixed bottom-24 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-xl shadow-emerald-600/30 ring-1 ring-white/20 transition hover:scale-105 hover:from-emerald-300 hover:to-emerald-500 active:scale-95 ${landscape ? "right-4" : "right-[max(1rem,calc(50%-13rem))]"}`}
-            aria-label="Quick add"
+            onClick={() => setFabOpen((v) => !v)}
+            className={`fixed bottom-24 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-xl shadow-emerald-600/30 ring-1 ring-white/20 transition duration-200 ease-[cubic-bezier(0.32,0.72,0.28,1)] hover:scale-105 hover:from-emerald-300 hover:to-emerald-500 active:scale-95 ${landscape ? "right-4" : "right-[max(1rem,calc(50%-13rem))]"}`}
+            aria-label={fabOpen ? "Close quick add" : "Quick add"}
           >
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              className={`transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0.28,1)] ${fabOpen ? "rotate-45" : ""}`}
+            >
               <path d="M12 5v14M5 12h14" />
             </svg>
           </button>
@@ -793,7 +801,15 @@ export function AppShell() {
                view === key ? "lift bg-blue-50 text-blue-700" : "text-slate-400 hover:text-slate-600"
              }`}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={view === key ? 2.4 : 2}>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={view === key ? 2.4 : 2}
+              className={`transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0.28,1)] ${view === key ? "scale-110" : ""}`}
+            >
               <path d={path} />
             </svg>
             {label}
@@ -803,7 +819,7 @@ export function AppShell() {
 
       {/* Drawer */}
       {drawer && (
-        <div className="fixed inset-0 z-40 flex bg-black/40 backdrop-blur-[2px]" onClick={() => setDrawer(false)}>
+        <div className="backdrop-enter fixed inset-0 z-40 flex bg-black/40 backdrop-blur-[2px]" onClick={() => setDrawer(false)}>
           <div className="drawer-enter flex w-72 max-w-[85%] flex-col overflow-hidden rounded-r-3xl bg-gradient-to-b from-blue-950 via-blue-900 to-blue-800 text-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="border-b border-white/10 px-5 pb-4 pt-5">
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-lg font-black tracking-tight ring-1 ring-white/15">
@@ -819,7 +835,7 @@ export function AppShell() {
                 </div>
               )}
             </div>
-            <div className="flex-1 space-y-1 overflow-y-auto p-3">
+            <div className="stagger-list flex-1 space-y-1 overflow-y-auto p-3">
             {([
               ["home", "Home", "M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "#60a5fa"],
               ["notes", "Important Notes", "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5", "#34d399"],
@@ -853,11 +869,11 @@ export function AppShell() {
 
       {/* FAB sheet */}
       {fabOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 backdrop-blur-[2px] landscape:items-center" onClick={() => setFabOpen(false)}>
-          <div className="w-full max-w-md rounded-t-3xl bg-surface p-4 pb-8 shadow-2xl landscape:max-w-lg landscape:rounded-2xl landscape:pb-4" onClick={(e) => e.stopPropagation()}>
+        <div className="backdrop-enter fixed inset-0 z-40 flex items-end justify-center bg-black/50 backdrop-blur-[2px] landscape:items-center" onClick={() => setFabOpen(false)}>
+          <div className="sheet-enter w-full max-w-md rounded-t-3xl bg-surface p-4 pb-8 shadow-2xl landscape:max-w-lg landscape:rounded-2xl landscape:pb-4" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-slate-300" />
             <h3 className="mb-3 text-center text-sm font-bold tracking-tight text-blue-900">Quick Add</h3>
-            <div className="space-y-2 landscape:grid landscape:grid-cols-3 landscape:gap-2 landscape:space-y-0">
+            <div className="stagger-list space-y-2 landscape:grid landscape:grid-cols-3 landscape:gap-2 landscape:space-y-0">
               <SheetBtn label="Add Daily Log" icon={<IconLog />} color="#2563eb" onClick={() => { setFabOpen(false); setLogForm(true); }} />
               <SheetBtn label="Add Deficiency Task" icon={<IconWrench />} color="#b45309" onClick={() => { setFabOpen(false); setDefForm(true); }} />
               <SheetBtn label="Add Future Planned Work" icon={<IconCalendar />} color="#059669" onClick={() => { setFabOpen(false); setPlanForm(true); }} />
@@ -886,7 +902,7 @@ export function AppShell() {
       <AttachmentPreviewModal attachment={selAttachment} onClose={() => setSelAttachment(null)} />
 
       {exitToast && (
-        <div className="pointer-events-none fixed bottom-28 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/90 px-4 py-2 text-xs font-medium text-white shadow-lg">
+        <div className="toast-enter pointer-events-none fixed bottom-28 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/90 px-4 py-2 text-xs font-medium text-white shadow-lg">
           Press back again to exit
         </div>
       )}

@@ -3,6 +3,15 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.59 — 2026-12-24
+
+**Major: Open UI-inspired motion system, smooth sheet/tab transitions & reduced-motion support**
+
+- Added GPU-composited motion primitives in `src/app/globals.css` (`.backdrop-enter`, `.sheet-enter`, `.popover-enter`, `.toast-enter`, `.view-enter`, `.stagger-list`) plus `@media (prefers-reduced-motion: reduce)` accessibility support.
+- Updated `Modal`, `Chip`, and `PrimaryButton` (`src/components/ui.tsx`), plus `FeatureTutorials.tsx` and `Onboarding.tsx`, with smooth backdrop fades, spring bottom-sheet/dialog entrances, mobile sheet drag handles, and tactile press feedback.
+- Updated `AppShell.tsx` so non-Home views animate on entry, notifications/export popovers scale in from top-right, the `+` FAB rotates 45° with staggered Quick Add / Drawer items, bottom nav icons lift smoothly, and the exit toast bounces in.
+- Added `1.7.8.59` tutorial entry in `src/lib/tutorials.ts`.
+
 ## 1.7.8.58 — 2026-12-18
 
 **Minor: fix Daily Log edit rows jumping/bouncing while typing or picking values**

@@ -38,8 +38,8 @@ export function Chip({
   return (
     <span
       onClick={onClick}
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
-        onClick ? "cursor-pointer" : ""
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition duration-150 ease-[cubic-bezier(0.32,0.72,0.28,1)] ${
+        onClick ? "cursor-pointer active:scale-95" : ""
       } ${active === false ? "" : "lift"}`}
       style={{
         backgroundColor: active === false ? "#f1f5f9" : color + "22",
@@ -74,18 +74,21 @@ export function Modal({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center landscape:items-center landscape:p-3" onClick={onClose}>
+    <div className="backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center landscape:items-center landscape:p-3" onClick={onClose}>
       <div
-        className={`w-full ${wide ? "sm:max-w-2xl landscape:max-w-[min(56rem,96vw)]" : "sm:max-w-md landscape:max-w-lg"} max-h-[92vh] landscape:max-h-[96dvh] overflow-y-auto rounded-t-3xl bg-surface shadow-2xl ring-1 ring-black/5 sm:rounded-3xl landscape:rounded-2xl`}
+        className={`sheet-enter w-full ${wide ? "sm:max-w-2xl landscape:max-w-[min(56rem,96vw)]" : "sm:max-w-md landscape:max-w-lg"} max-h-[92vh] landscape:max-h-[96dvh] overflow-y-auto rounded-t-3xl bg-surface shadow-2xl ring-1 ring-black/5 sm:rounded-3xl landscape:rounded-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-surface/95 px-5 py-4 backdrop-blur">
-          <h3 className="text-base font-bold tracking-tight text-blue-900">{title}</h3>
-          <button onClick={onClose} className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 active:scale-95">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
+        <div className="sticky top-0 z-10 border-b border-slate-100 bg-surface/95 px-5 pb-3.5 pt-2.5 backdrop-blur sm:py-4 landscape:py-3.5">
+          <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-slate-300/80 sm:hidden landscape:hidden" />
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold tracking-tight text-blue-900">{title}</h3>
+            <button onClick={onClose} className="rounded-full p-1.5 text-slate-400 transition duration-150 hover:bg-slate-100 hover:text-slate-600 active:scale-90">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
         </div>
         <div className="p-5">{children}</div>
       </div>
@@ -142,7 +145,7 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`rounded-xl bg-gradient-to-b from-blue-700 to-blue-800 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/20 transition hover:from-blue-600 hover:to-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ${className}`}
+      className={`rounded-xl bg-gradient-to-b from-blue-700 to-blue-800 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/20 transition duration-150 ease-[cubic-bezier(0.32,0.72,0.28,1)] hover:from-blue-600 hover:to-blue-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ${className}`}
     >
       {children}
     </button>

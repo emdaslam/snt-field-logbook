@@ -919,6 +919,23 @@ export const TUTORIAL_CATALOG: VersionTutorial[] = [
       },
     ],
   },
+  {
+    version: "1.7.8.59",
+    tag: "Smoother UI & transitions",
+    subtitle: "Spring bottom sheets, smooth tab entrances, rotating quick-add button, and reduced-motion support.",
+    slides: [
+      {
+        glyph: "◈",
+        title: "Fluid sheets, popovers & tabs",
+        body: "Modals and bottom sheets now glide up with a subtle spring while the backdrop fades smoothly. Switching between Tasks, Search, Reports, Notes, and Settings also animates cleanly instead of snapping.",
+      },
+      {
+        glyph: "✦",
+        title: "Quick-add & tactile feedback",
+        body: "The + Quick Add button rotates cleanly into a close icon, quick-add and drawer items cascade in, and the exit toast bounces gently from the bottom. System 'Reduce motion' preferences are respected automatically.",
+      },
+    ],
+  },
 ];
 
 function compareVersion(a: string, b: string): number {
