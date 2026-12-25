@@ -3,6 +3,13 @@
 Version history of the offline Android app. Newest first.
 For build / signing / Drive-setup details see [ANDROID_APK_GUIDE.md](ANDROID_APK_GUIDE.md).
 
+## 1.7.8.60 — 2026-12-25
+
+**Minor: fix Reports export modals opening above the scroll viewport**
+
+- Portaled `Modal` (`src/components/ui.tsx`) to `document.body` via `createPortal` so `position: fixed` sheets and dialogs always anchor to the viewport even when opened from inside a scrolled or animated container.
+- Switched `.view-enter`, `.home-enter`, `.card-rise`, and `.stagger-list > *` (`src/app/globals.css`) from `both` to `backwards` animation-fill-mode so `transform` is not retained after entrance animations finish.
+
 ## 1.7.8.59 — 2026-12-24
 
 **Major: Open UI-inspired motion system, smooth sheet/tab transitions & reduced-motion support**

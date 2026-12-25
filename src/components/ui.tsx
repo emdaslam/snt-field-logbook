@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect } from "react";
+import { createPortal } from "react-dom";
 
 export function Highlight({ text, query }: { text: string; query: string }) {
   const q = query.trim();
@@ -72,8 +73,8 @@ export function Modal({
     return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
 
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
     <div className="backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center landscape:items-center landscape:p-3" onClick={onClose}>
       <div
         className={`sheet-enter w-full ${wide ? "sm:max-w-2xl landscape:max-w-[min(56rem,96vw)]" : "sm:max-w-md landscape:max-w-lg"} max-h-[92vh] landscape:max-h-[96dvh] overflow-y-auto rounded-t-3xl bg-surface shadow-2xl ring-1 ring-black/5 sm:rounded-3xl landscape:rounded-2xl`}
@@ -92,7 +93,8 @@ export function Modal({
         </div>
         <div className="p-5">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
